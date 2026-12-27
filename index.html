@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WebHDC · 浏览器直连鸿蒙设备</title>
+</head>
+<body>
+  <div id="app">
+    <header>
+      <div class="brand">⬡ WebHDC <span>浏览器直连 HarmonyOS / OpenHarmony</span></div>
+      <div class="bar">
+        <span id="badge" class="badge off">未连接</span>
+        <button id="btnPick">选择设备</button>
+        <button id="btnRecent">连接上次设备</button>
+        <button id="btnDisconnect" disabled>断开</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="tabs">
+        <div class="tabhead">
+          <button class="tab active" data-tab="term">终端</button>
+          <button class="tab" data-tab="files">文件</button>
+        </div>
+
+        <!-- 终端 -->
+        <div class="tabpane active" id="pane-term">
+          <div class="termbar">
+            <label class="muted" for="themeSel">配色方案</label>
+            <select id="themeSel" title="终端配色方案"></select>
+            <button id="btnTermClear" title="清屏">清屏</button>
+            <span class="spacer"></span>
+            <span id="termInfo" class="muted"></span>
+          </div>
+          <div id="terminal"></div>
+        </div>
+
+        <!-- 文件管理 -->
+        <div class="tabpane" id="pane-files">
+          <div class="fx-toolbar">
+            <button id="btnUp" title="上一级目录">↑ 上级</button>
+            <button id="btnRefresh" title="刷新">⟳ 刷新</button>
+            <nav id="crumbs" class="crumbs" aria-label="当前路径"></nav>
+            <input id="filter" class="fx-filter" placeholder="筛选当前目录…" spellcheck="false" />
+            <label class="upload">上传文件<input id="fileInput" type="file" multiple hidden /></label>
+            <button id="btnMkdir">新建文件夹</button>
+          </div>
+          <div class="dnd" id="dnd">把文件拖到这里上传到当前目录</div>
+          <div class="filelist" id="filelist">
+            <table>
+              <thead>
+                <tr>
+                  <th class="sortable" data-sort="name">名称</th>
+                  <th class="sortable col-size" data-sort="size">大小</th>
+                  <th class="sortable col-time" data-sort="time">修改时间</th>
+                  <th class="col-perm">权限</th>
+                  <th class="col-act">操作</th>
+                </tr>
+              </thead>
+              <tbody id="fileBody"></tbody>
+            </table>
+            <div id="emptyHint" class="empty" hidden>空目录</div>
+          </div>
+          <div class="fx-status">
+            <span id="fileMsg" class="muted"></span>
+            <span id="selInfo" class="muted"></span>
+          </div>
+        </div>
+      </section>
+
+      <aside class="log">
+        <div class="loghead">日志 <button id="btnClearLog">清空</button></div>
+        <div id="logBody"></div>
+      </aside>
+    </main>
+  </div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
