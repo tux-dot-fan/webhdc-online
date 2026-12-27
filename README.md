@@ -3,7 +3,8 @@
 纯前端的 HarmonyOS / OpenHarmony 调试工具：基于 `@webhdc/core`（HDC-over-WebUSB 客户端）+ `xterm.js`。
 不用装 `hdc`，Chrome/Edge 打开网页、插上手机、点一下授权就能用。
 
-- 在线版（GitHub Pages）：https://deansinaean.github.io/webhdc-online/
+- 在线版（GitHub Pages）：https://tux-dot-fan.github.io/webhdc-online/
+- 仓库：https://github.com/tux-dot-fan/webhdc-online
 - 也可以直接下载单文件 HTML 双击打开：`dist/webhdc.html`（或自己 `npm run build:single` 生成）
 
 ## 功能
