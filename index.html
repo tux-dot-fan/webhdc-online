@@ -10,7 +10,10 @@
     <header>
       <div class="brand">⬡ WebHDC <span>浏览器直连 HarmonyOS / OpenHarmony</span></div>
       <div class="bar">
-        <span id="badge" class="badge off">未连接</span>
+        <div class="status-wrap">
+          <span id="badge" class="badge off">未连接</span>
+          <div id="devicePop" class="popover" hidden></div>
+        </div>
         <button id="btnPick">选择设备</button>
         <button id="btnRecent">连接上次设备</button>
         <button id="btnDisconnect" disabled>断开</button>
@@ -20,13 +23,21 @@
     <main>
       <section class="tabs">
         <div class="tabhead">
-          <button class="tab active" data-tab="term">终端</button>
+          <button class="tab active" data-tab="terminal">终端</button>
           <button class="tab" data-tab="files">文件</button>
+          <button class="tab" data-tab="transfer">传输</button>
+          <button class="tab" data-tab="screenshot">截图</button>
+          <button class="tab" data-tab="apps">应用</button>
+          <button class="tab" data-tab="devtools">WebView 调试</button>
         </div>
 
         <!-- 终端 -->
-        <div class="tabpane active" id="pane-term">
+        <div class="tabpane active" id="pane-terminal">
           <div class="termbar">
+            <div class="segmented" role="group" aria-label="终端模式">
+              <button id="modeShell" class="seg active" type="button">交互</button>
+              <button id="modeExec" class="seg" type="button">命令</button>
+            </div>
             <label class="muted" for="themeSel">配色方案</label>
             <select id="themeSel" title="终端配色方案"></select>
             <button id="btnTermClear" title="清屏">清屏</button>
@@ -34,6 +45,11 @@
             <span id="termInfo" class="muted"></span>
           </div>
           <div id="terminal"></div>
+          <form id="execRow" class="exec-row" hidden>
+            <span class="exec-prompt">$</span>
+            <input id="execInput" class="exec-input" placeholder="输入命令，回车执行（↑↓ 翻历史）" autocomplete="off" spellcheck="false" />
+            <button id="execRun" type="submit">运行</button>
+          </form>
         </div>
 
         <!-- 文件管理 -->
@@ -65,6 +81,119 @@
           <div class="fx-status">
             <span id="fileMsg" class="muted"></span>
             <span id="selInfo" class="muted"></span>
+          </div>
+        </div>
+
+        <!-- 文件传输 -->
+        <div class="tabpane" id="pane-transfer">
+          <div class="panels-scroll">
+            <div class="cards">
+              <form id="trUpForm" class="card">
+                <h3>上传到设备</h3>
+                <label class="upload">选择本地文件<input id="trFile" type="file" hidden /></label>
+                <div id="trFileName" class="muted">未选择文件</div>
+                <label class="field"><span>远端路径</span><input id="trUpPath" value="/data/local/tmp/" spellcheck="false" /></label>
+                <button id="trUpBtn" type="submit" disabled>上传</button>
+              </form>
+              <form id="trDownForm" class="card">
+                <h3>从设备下载</h3>
+                <label class="field"><span>远端文件</span><input id="trDownPath" value="/data/local/tmp/" spellcheck="false" /></label>
+                <p class="muted">文件将由浏览器保存到默认下载目录。</p>
+                <button id="trDownBtn" type="submit" disabled>下载</button>
+              </form>
+            </div>
+            <div class="progress"><span id="trBar"></span></div>
+            <p id="trStatus" class="muted">尚无传输任务</p>
+          </div>
+        </div>
+
+        <!-- 屏幕截图 -->
+        <div class="tabpane" id="pane-screenshot">
+          <div class="panels-scroll">
+            <div class="card">
+              <div class="tools">
+                <button id="shotBtn" class="primary" type="button" disabled>截取屏幕</button>
+                <button id="shotDl" type="button" disabled>下载图片</button>
+                <span class="muted">通过 snapshot_display 截屏，拉取到浏览器后自动清理设备临时文件</span>
+              </div>
+              <div class="progress"><span id="shotBar"></span></div>
+              <p id="shotStatus" class="muted">尚未截图</p>
+              <div class="shot-preview">
+                <img id="shotImg" alt="设备屏幕截图" hidden />
+                <p id="shotPlaceholder" class="muted">连接设备后点击「截取屏幕」</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 应用管理 -->
+        <div class="tabpane" id="pane-apps">
+          <div class="panels-scroll">
+            <div class="apps-grid">
+              <form id="hapForm" class="card">
+                <h3>安装 HAP</h3>
+                <label class="upload">选择 .hap 安装包<input id="hapFile" type="file" accept=".hap" hidden /></label>
+                <div id="hapName" class="muted">选择 .hap 安装包</div>
+                <label class="field"><span>推送目录</span><input id="hapDir" value="/data/local/tmp/" spellcheck="false" /></label>
+                <label class="check"><input id="hapCleanup" type="checkbox" checked /> 安装完成后删除远端安装包</label>
+                <button id="hapBtn" class="primary" type="submit" disabled>安装</button>
+                <div class="progress"><span id="hapBar"></span></div>
+                <div id="hapLog" class="hap-log" role="log"></div>
+              </form>
+              <div class="card">
+                <div class="card-head">
+                  <h3>已安装应用 <span id="appCount" class="muted">—</span></h3>
+                  <div class="tools">
+                    <input id="appFilter" class="fx-filter" placeholder="按包名过滤" spellcheck="false" disabled />
+                    <button id="appRefresh" type="button" disabled>刷新</button>
+                  </div>
+                </div>
+                <label class="check"><input id="appKeep" type="checkbox" /> 卸载时保留数据与缓存（-k）</label>
+                <p id="appErr" class="err-text" hidden></p>
+                <p id="appNotice" class="ok-text" hidden></p>
+                <div id="appList" class="app-list"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- WebView 调试 -->
+        <div class="tabpane" id="pane-devtools">
+          <div class="panels-scroll">
+            <div class="card">
+              <div class="card-head">
+                <h3>调试端口</h3>
+                <button id="dtScan" type="button" disabled>重新扫描</button>
+              </div>
+              <div class="dt-flow" aria-label="端口映射流程">
+                <div class="dt-step">
+                  <span>1</span>
+                  <div><strong>发现 socket</strong><code>cat /proc/net/unix | grep devtools</code></div>
+                </div>
+                <i>→</i>
+                <div class="dt-step">
+                  <span>2</span>
+                  <div><strong>WebHDC 虚拟映射</strong><code>hdc fport tcp:9222 localabstract:webview_devtools_remote_&lt;PID&gt;</code></div>
+                </div>
+                <i>→</i>
+                <div class="dt-step">
+                  <span>3</span>
+                  <div><strong>CDP bridge</strong><code>iframe ⇄ MessageChannel ⇄ HDC</code></div>
+                </div>
+              </div>
+              <p id="dtErr" class="err-text" hidden></p>
+              <div id="dtSockets" class="dt-sockets"></div>
+            </div>
+            <section id="dtViewer" class="dt-viewer" hidden aria-label="WebView DevTools">
+              <header class="dt-viewer-head">
+                <div id="dtTargets" class="dt-targets" role="tablist" aria-label="可调试页面"></div>
+                <div class="dt-viewer-side">
+                  <div id="dtBridge" class="dt-bridge" data-state="loading">准备 DevTools frontend…</div>
+                  <button id="dtFull" type="button" title="全屏显示 / 退出（Esc）">⤢ 全屏</button>
+                </div>
+              </header>
+              <div id="dtFrameHost" class="dt-frame-host"></div>
+            </section>
           </div>
         </div>
       </section>

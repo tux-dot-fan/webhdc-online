@@ -1,35 +1,50 @@
-# WebHDC Online · 浏览器直连鸿蒙设备（终端 + 文件管理）
+# WebHDC Online · 浏览器直连鸿蒙设备
 
 纯前端的 HarmonyOS / OpenHarmony 调试工具：基于 `@webhdc/core`（HDC-over-WebUSB 客户端）+ `xterm.js`。
 不用装 `hdc`，Chrome/Edge 打开网页、插上手机、点一下授权就能用。
 
 - 在线版（GitHub Pages）：https://tux-dot-fan.github.io/webhdc-online/
 - 仓库：https://github.com/tux-dot-fan/webhdc-online
-- 也可以直接下载单文件 HTML 双击打开：`dist/webhdc.html`（或自己 `npm run build:single` 生成）
+- 也可下载单文件 HTML 直接打开：`dist/webhdc.html`（自行 `npm run build:single` 生成）
+- 功能对齐了上游 demo（`yearsyan/webhdc` 的 `apps/demo`）并做了增强
 
-## 功能
+## 功能（6 个标签页，hash 路由 `#/terminal #/files #/transfer #/screenshot #/apps #/devtools`）
 
-**终端**
-- 真 PTY 交互式 shell（`openShell`），退格、Ctrl-C、箭头、颜色都正常
-- 10 套配色方案：GitHub Dark / Dracula / One Dark / Solarized Dark & Light / Nord / Gruvbox Dark / Monokai / Tokyo Night / Catppuccin Mocha，选择记在 localStorage
-- 连接后自动向设备 shell 注入 `TERM=xterm-256color COLORTERM=truecolor`，让 `ls` / `grep` / `vi` / `top` 等会出颜色
-- 支持 xterm 256 色 / truecolor 转义序列
+**终端**（`#/terminal`）
+- 两种模式：**交互**（真 PTY shell，`openShell`，退格/Ctrl-C/箭头/颜色）与 **命令**（一次性 `exec`，输入框 + ↑↓ 历史）
+- 10 套配色方案（GitHub Dark / Dracula / One Dark / Solarized Dark & Light / Nord / Gruvbox Dark / Monokai / Tokyo Night / Catppuccin Mocha），记在 localStorage
+- 连接后自动向设备 shell 注入 `TERM=xterm-256color COLORTERM=truecolor`，让 `ls`/`grep`/`vi`/`top` 出颜色；支持 256 色 / truecolor
 
-**文件管理器**
-- 面包屑路径导航 + 上级目录 + 刷新
-- 点文件夹整行即可进入；文件单击选中、双击下载
-- 列：名称 / 大小 / 修改时间 / 权限（可点表头按名称、大小、时间排序，文件夹永远排前面）
-- 当前目录筛选框（按名字即时过滤）
-- 上传（按钮多选或拖拽）、下载（流式 `receiveFile`，带进度）、重命名、删除、新建文件夹
-- 兼容 HarmonyOS 与 Android 两种 `ls -l` 时间格式；文件名里带空格/引号也安全（远程路径统一 POSIX 单引号转义）
+**文件**（`#/files`）
+- 面包屑导航 + 上级/刷新；点文件夹整行即进入，文件单击选中、双击下载
+- 名称/大小/修改时间/权限四列可排序（文件夹恒在前）；目录内即时筛选
+- 上传（按钮多选或拖拽）、下载（流式 `receiveFile`）、重命名、删除、新建文件夹
+- 兼容 HarmonyOS 与 Android 两种 `ls -l` 时间格式；远程路径统一 POSIX 单引号转义
+
+**传输**（`#/transfer`）
+- 指定远端路径的单文件上传 / 下载（带进度条与状态）
+
+**截图**（`#/screenshot`）
+- `snapshot_display` 截屏 → 拉回浏览器预览 → 下载；自动清理设备临时文件
+
+**应用**（`#/apps`）
+- HAP 安装：上传 `.hap` → `bm install -p` → 可选自动删除远端安装包，带步骤日志
+- 已安装应用：`bm dump -a` 列表 + 包名过滤、`bm dump -n` 详情（版本/versionCode/minCompatible + 原始输出）、`bm uninstall [-k] -n` 卸载（可保留数据）
+
+**WebView 调试**（`#/devtools`）
+- `cat /proc/net/unix | grep devtools` 发现调试 socket → `client.forward('localabstract:…')` 虚拟映射 → 读取 `/json/list` → 内嵌匹配版本的官方 Chrome DevTools frontend
+- iframe 里的 `window.WebSocket` 由 `MessageChannel` shim 接管，父窗口在 WebSocket wire protocol 与 HDC 双向流之间转发 CDP；支持多 target 切换、全屏、bridge 状态显示
+- 注意：**必须通过 http(s) 打开**（GitHub Pages 或 `npm run dev`；`file://` 下 iframe 跨源拿不到 bridge），且需要能访问 `chrome-devtools-frontend.appspot.com`
+
+**设备信息浮层**：点顶栏状态胶囊展开，显示握手信息 + `param get` 读取型号/系统版本/API/ABI 等
 
 ## 本地运行
 
 ```bash
 npm install              # postinstall 会自动给 @webhdc/core 打补丁（见下）
 npm run dev              # https://localhost:5173
-npm run build            # 产物 dist/（index.html + assets/）
-npm run build:single     # 再产出一个自包含的 dist/webhdc.html（JS/CSS 全内联，可直接双击）
+npm run build            # dist/（index.html + assets/ + devtools-frame.html）
+npm run build:single     # 额外产出 dist/webhdc.html（JS/CSS 内联）并同步 docs/（GitHub Pages）
 npm run preview
 ```
 
@@ -37,13 +52,12 @@ npm run preview
 
 1. 手机：开启「USB 调试 / HDC 调试」，插线，解锁屏幕。
 2. 网页：点「选择设备」→ 选鸿蒙设备 → 手机弹窗点「允许」。
-3. 终端页：直接敲命令（`ls` / `ps` / `hilog` 等）。
-4. 文件页：点文件夹进入；拖文件进来上传；每行右侧可下载 / 重命名 / 删除。
+3. 各标签页按需使用；WebView 调试需应用侧开启 `setWebContentsDebuggingEnabled(true)` 并保持页面运行。
 
 ## 硬性要求
 
 - 仅 Chromium 内核（Chrome / Edge）。Firefox / Safari 不支持 WebUSB。
-- 必须 HTTPS、`http://localhost`，或 `file://`（Chrome 把本地文件当成安全上下文）。
+- 必须 HTTPS、`http://localhost`，或 `file://`（仅终端/文件/传输/截图/应用；WebView 调试需要 http(s)）。
 - **Linux 需要 udev 规则**，否则 `device.open()` 报 `Access denied`（设备节点默认 `root:root 0664`）：
 
   ```bash
@@ -55,6 +69,7 @@ npm run preview
 
   换设备型号时用 `lsusb` 查 `idProduct` 加进去即可。
 - WebUSB 只能连**本机** USB：不能用 A 电脑的网页去连 B 电脑的手机（那需要本地桥进程）。
+- 连接前停止本机 hdc server（或退出 DevEco Studio），否则 USB 接口被占用。
 
 ## 关于 `@webhdc/core` 的补丁
 
@@ -69,16 +84,23 @@ npm run preview
 ## 目录结构
 
 ```
-index.html                 页面骨架
-src/main.ts                全部逻辑（连接 / 终端 / 文件管理器）
-src/style.css              样式
-scripts/inline.mjs         把 vite 产物内联成单个 HTML
+index.html                     页面骨架（6 个标签页 + 设备浮层）
+src/main.ts                    连接 / 终端（shell+exec）/ 文件管理器 / 标签路由
+src/panels.ts                  传输 / 截图 / 应用 / WebView 调试 / 设备浮层
+src/ctx.ts                     HdcClient 单例 + 日志 + 连接状态广播
+src/util.ts                    格式化 / 路径 / 转义工具
+src/devtools/                  WebView 调试协议层（从上游 demo 移植）
+  discovery.ts http.ts websocket.ts messageBridge.ts frame.ts
+devtools-frame.html            iframe 桥接页模板（dev 直接加载；构建时把 frame.ts 内联进去）
+scripts/inline.mjs             把 vite 产物内联成单文件 HTML 并同步 docs/
+scripts/build-frame.mjs        用 esbuild 打包 frame.ts → dist/docs devtools-frame.html
 scripts/patch-webhdc-core.mjs  给 @webhdc/core 打补丁（postinstall）
-docs/index.html            单文件构建产物，供 GitHub Pages 直接托管
+docs/index.html, docs/devtools-frame.html   GitHub Pages 托管产物
 ```
 
 ## 已知边界
 
 - 列目录靠解析 `ls -l`，非 POSIX 的极端文件名（含换行）解析不了。
 - 终端尺寸变化不会通知远端 PTY（没有 `stty`/SIGWINCH 透传），复杂全屏程序可能错位。
+- WebView 调试的 DevTools 静态资源从 `chrome-devtools-frontend.appspot.com` 加载，被墙/离线时不可用。
 - `@webhdc/core` 仍是 0.1.x，升级时若 `patch-webhdc-core.mjs` 报「未找到目标代码」，按提示更新补丁位置。

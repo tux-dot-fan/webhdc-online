@@ -1,43 +1,38 @@
-import { HdcClient } from '@webhdc/core';
-import type { HdcUsbDevice } from '@webhdc/core';
+import { MESSAGE_LEVEL } from '@webhdc/core';
+import type { HdcMessage, HdcUsbDevice } from '@webhdc/core';
 import { Terminal } from '@xterm/xterm';
 import type { ITheme } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import '@xterm/xterm/css/xterm.css';
 import './style.css';
+import {
+  client, log, safeStr, setConnection, setLogSink,
+} from './ctx';
+import { formatBytes, formatError, shellQuote as shq } from './util';
+import { initPanels, toggleDevicePop } from './panels';
 
-// ---------- 全局状态 ----------
-const client = new HdcClient({
-  hostName: 'webhdc-web',
-  logger: (level: string, msg: string, detail?: unknown) => {
-    log(`[${level}] ${msg}${detail ? ' ' + safeStr(detail) : ''}`, level === 'error' ? 'err' : undefined);
-  },
-});
-
-let shell: Awaited<ReturnType<HdcClient['openShell']>> | null = null;
-
+// ---------- 基础 UI 工具 ----------
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const badge = $('badge') as HTMLSpanElement;
 const btnPick = $('btnPick'), btnRecent = $('btnRecent'), btnDisconnect = $('btnDisconnect');
 
-function setBadge(state: 'off' | 'wait' | 'on', text: string) {
-  badge.className = `badge ${state}`;
-  badge.textContent = text;
-}
-function log(msg: string, level?: 'err') {
+let shell: Awaited<ReturnType<typeof client.openShell>> | null = null;
+
+setLogSink((msg, level) => {
   const b = $('logBody');
   const d = document.createElement('div');
   if (level) d.className = `lvl-${level}`;
   d.textContent = msg;
   b.appendChild(d);
   b.scrollTop = b.scrollHeight;
+});
+
+function setBadge(state: 'off' | 'wait' | 'on', text: string) {
+  badge.className = `badge ${state}`;
+  badge.textContent = text;
 }
-function safeStr(v: unknown): string {
-  try { return typeof v === 'string' ? v : JSON.stringify(v); } catch { return String(v); }
-}
+
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
-// POSIX 单引号转义：避免路径/文件名里有空格、引号、$ 等特殊字符
-function shq(s: string): string { return `'${s.replace(/'/g, `'\\''`)}'`; }
 
 // ---------- WebUSB 支持检测 ----------
 if (!navigator.usb) {
@@ -47,7 +42,7 @@ if (!navigator.usb) {
   btnRecent.setAttribute('disabled', 'true');
 }
 
-// ---------- 连接事件 ----------
+// ---------- 连接状态事件 ----------
 client.on('authorizationrequired', () => {
   setBadge('wait', '待授权');
   log('请在手机屏幕上确认“允许 USB 调试”。');
@@ -58,8 +53,14 @@ client.on('disconnect', () => {
   btnDisconnect.setAttribute('disabled', 'true');
   shell = null;
   termInfo.textContent = '';
+  setConnection(false, null);
   log('设备已断开。');
 });
+
+// 状态胶囊点击 → 设备信息浮层
+badge.style.cursor = 'pointer';
+badge.title = '点击查看设备信息';
+badge.addEventListener('click', () => toggleDevicePop());
 
 // ---------- 连接 / 断开 ----------
 async function connect(device: HdcUsbDevice) {
@@ -69,6 +70,7 @@ async function connect(device: HdcUsbDevice) {
     setBadge('on', '已连接');
     btnDisconnect.removeAttribute('disabled');
     log('已连接：' + safeStr(info));
+    setConnection(true, info);
     await startShell();
     await refreshList();
   } catch (e) {
@@ -86,7 +88,7 @@ btnPick.onclick = async () => {
     const dev = await client.requestDevice();
     if (dev) await connect(dev);
   } catch (e) {
-    log('选择设备取消/失败：' + (e as Error).message);
+    log('选择设备取消/失败：' + formatError(e));
   }
 };
 
@@ -96,7 +98,7 @@ btnRecent.onclick = async () => {
     if (!devs.length) { log('没有记住的设备，请先“选择设备”。'); return; }
     await connect(devs[0]);
   } catch (e) {
-    log('连接上次设备失败：' + (e as Error).message);
+    log('连接上次设备失败：' + formatError(e));
   }
 };
 
@@ -107,6 +109,7 @@ btnDisconnect.onclick = async () => {
   btnDisconnect.setAttribute('disabled', 'true');
   termInfo.textContent = '';
   term.clear();
+  setConnection(false, null);
   log('已主动断开。');
 };
 
@@ -185,13 +188,13 @@ const THEMES: Record<string, ITheme> = {
 };
 const DEFAULT_THEME = 'GitHub Dark';
 
-// ---------- 终端（xterm.js + openShell） ----------
+// ---------- 终端（xterm.js + openShell / exec） ----------
 const terminalEl = $('terminal');
 const term = new Terminal({
   cursorBlink: true,
   fontSize: 14,
   fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", monospace',
-  scrollback: 5000,
+  scrollback: 8000,
   allowTransparency: false,
   theme: THEMES[DEFAULT_THEME],
 });
@@ -225,21 +228,105 @@ themeSel.onchange = () => {
   applyTheme(themeSel.value);
   try { localStorage.setItem('webhdc.theme', themeSel.value); } catch { /* ignore */ }
 };
-$('btnTermClear').onclick = () => { term.clear(); term.focus(); };
+
+// 终端模式：交互 shell ⇄ 一次性 exec 命令（带历史）
+let termMode: 'shell' | 'exec' = 'shell';
+const modeShellBtn = $<HTMLButtonElement>('modeShell');
+const modeExecBtn = $<HTMLButtonElement>('modeExec');
+const execRow = $<HTMLFormElement>('execRow');
+const execInput = $<HTMLInputElement>('execInput');
+const execRun = $<HTMLButtonElement>('execRun');
+const execHistory: string[] = [];
+let execHistIdx = -1;
+let execDraft = '';
+let execBusy = false;
+
+function setTermMode(mode: 'shell' | 'exec') {
+  termMode = mode;
+  modeShellBtn.classList.toggle('active', mode === 'shell');
+  modeExecBtn.classList.toggle('active', mode === 'exec');
+  execRow.hidden = mode !== 'exec';
+  term.options.disableStdin = mode === 'exec';
+  if (mode === 'exec') execInput.focus(); else term.focus();
+}
+
+function showHdcMessage(message: HdcMessage) {
+  if (message.level === MESSAGE_LEVEL.FAIL) term.write(`\r\n\x1b[31m[Fail]\x1b[0m ${message.text}`);
+  else if (message.level === MESSAGE_LEVEL.INFO) term.write(`\r\n\x1b[2m[Info] ${message.text}\x1b[0m`);
+  else term.write(`\r\n${message.text}`);
+}
+
+async function runExecCommand(event: Event) {
+  event.preventDefault();
+  const command = execInput.value.trim();
+  if (!command || execBusy || !client.connected) return;
+  execInput.value = '';
+  execHistory.push(command);
+  execHistIdx = -1;
+  execDraft = '';
+  term.write(`\x1b[1;34m$\x1b[0m \x1b[1m${command}\x1b[0m\r\n`);
+  execBusy = true;
+  execRun.disabled = true;
+  let lastByte = 0x0a;
+  try {
+    await client.exec(command, {
+      timeout: 60_000,
+      onOutput: (data: Uint8Array) => {
+        if (data.length > 0) lastByte = data[data.length - 1];
+        term.write(data);
+      },
+      onMessage: showHdcMessage,
+    });
+    if (lastByte !== 0x0a) term.write('\r\n');
+  } catch (e) {
+    term.write(`\r\n\x1b[31m[Error]\x1b[0m ${formatError(e)}\r\n`);
+  } finally {
+    execBusy = false;
+    execRun.disabled = false;
+    execInput.focus();
+  }
+}
+
+execRow.addEventListener('submit', (ev) => void runExecCommand(ev));
+execInput.addEventListener('keydown', (ev) => {
+  if (ev.key === 'ArrowUp' && execHistory.length > 0) {
+    ev.preventDefault();
+    if (execHistIdx === -1) {
+      execDraft = execInput.value;
+      execHistIdx = execHistory.length - 1;
+    } else {
+      execHistIdx = Math.max(0, execHistIdx - 1);
+    }
+    execInput.value = execHistory[execHistIdx];
+  } else if (ev.key === 'ArrowDown' && execHistIdx !== -1) {
+    ev.preventDefault();
+    execHistIdx += 1;
+    if (execHistIdx >= execHistory.length) {
+      execHistIdx = -1;
+      execInput.value = execDraft;
+    } else {
+      execInput.value = execHistory[execHistIdx];
+    }
+  }
+});
+modeShellBtn.onclick = () => setTermMode('shell');
+modeExecBtn.onclick = () => setTermMode('exec');
+$('btnTermClear').onclick = () => { term.clear(); if (termMode === 'shell') term.focus(); };
 
 term.writeln('\x1b[38;5;39mWebHDC 终端\x1b[0m — 连接设备后即可交互。');
-term.writeln('提示：这是设备真实 shell，退格/Ctrl-C/颜色均可用。');
+term.writeln('提示：交互模式是设备真实 shell；命令模式可执行一次性命令（↑↓ 历史）。');
 term.writeln('');
 
 // 用户按键 → 写入 openShell 会话
 term.onData((data) => {
   if (shell) { shell.writeText(data).catch((e: Error) => log('写入失败：' + e.message, 'err')); }
+  else if (client.connected) term.write('\x1b[31m[shell 未就绪]\x1b[0m');
   else term.write('\x1b[31m[未连接]\x1b[0m');
 });
 
-const DEBUG = location.hash.includes('debug');
+const DEBUG = /[#?&]debug\b/.test(location.hash) || new URLSearchParams(location.search).has('debug');
 if (DEBUG) {
-  (window as unknown as Record<string, unknown>).__hdc = { client, term };
+  (window as unknown as Record<string, unknown>).__hdc = { client, term, setConnection, showTab };
 }
 
 async function startShell() {
@@ -256,7 +343,7 @@ async function startShell() {
       },
     });
     log('openShell 会话已开启。');
-    term.focus();
+    if (termMode === 'shell') term.focus();
     // 设备 shell 默认没有 TERM，ls/grep 等都不出颜色；上来先设好再清屏
     try {
       await shell.writeText('export TERM=xterm-256color COLORTERM=truecolor\n');
@@ -264,7 +351,7 @@ async function startShell() {
       await shell.writeText('clear 2>/dev/null || printf "\\033[2J\\033[H"\n');
     } catch { /* ignore */ }
   } catch (e) {
-    log('openShell 失败：' + (e as Error).message, 'err');
+    log('openShell 失败：' + formatError(e), 'err');
   }
 }
 
@@ -311,14 +398,6 @@ function parentPath(p: string): string {
   const i = n.lastIndexOf('/');
   return i <= 0 ? '/' : n.slice(0, i);
 }
-function humanSize(n: number): string {
-  if (!Number.isFinite(n)) return '-';
-  if (n < 1024) return `${n} B`;
-  const units = ['KB', 'MB', 'GB', 'TB'];
-  let v = n / 1024; let i = 0;
-  while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
-  return `${v.toFixed(v >= 100 ? 0 : 1)} ${units[i]}`;
-}
 
 // 解析一行 `ls -l`。兼容 HarmonyOS（2025-01-21 20:37）和 Android（Jan 21 20:37）两种时间格式
 const LS_RE = /^(\S{10}[.+@]?)\s+\d+\s+\S+\s+\S+\s+(\d+(?:,\s*\d+)?)\s+((?:\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2})|(?:\S+\s+\d+\s+[\d:]+))\s+(.+)$/;
@@ -341,7 +420,7 @@ function parseLsLine(line: string): Entry | null {
 function setStatus(text: string) { fileMsg.textContent = text; }
 function updateSelInfo() {
   const e = entries.find((x) => x.name === selectedName);
-  selInfo.textContent = e ? `已选：${e.name}${e.isDir ? '（文件夹）' : ' · ' + humanSize(e.size)}` : '';
+  selInfo.textContent = e ? `已选：${e.name}${e.isDir ? '（文件夹）' : ' · ' + formatBytes(e.size)}` : '';
 }
 
 async function refreshList() {
@@ -364,8 +443,8 @@ async function refreshList() {
   } catch (e) {
     entries = [];
     renderList();
-    setStatus('列目录失败：' + (e as Error).message);
-    log('列目录失败：' + (e as Error).message, 'err');
+    setStatus('列目录失败：' + formatError(e));
+    log('列目录失败：' + formatError(e), 'err');
   } finally {
     loading = false;
   }
@@ -441,7 +520,7 @@ function renderList() {
 
     const tdSize = document.createElement('td');
     tdSize.className = 'col-size';
-    tdSize.textContent = e.isDir ? '-' : humanSize(e.size);
+    tdSize.textContent = e.isDir ? '-' : formatBytes(e.size);
 
     const tdTime = document.createElement('td');
     tdTime.className = 'col-time';
@@ -539,8 +618,8 @@ async function removeEntry(full: string, name: string, isDir: boolean) {
     setStatus('已删除 ' + name);
     await refreshList();
   } catch (e) {
-    setStatus('删除失败：' + (e as Error).message);
-    log('删除失败：' + (e as Error).message, 'err');
+    setStatus('删除失败：' + formatError(e));
+    log('删除失败：' + formatError(e), 'err');
   }
 }
 
@@ -553,8 +632,8 @@ async function renameEntry(full: string, name: string) {
     setStatus(`已重命名 ${name} → ${next}`);
     await refreshList();
   } catch (e) {
-    setStatus('重命名失败：' + (e as Error).message);
-    log('重命名失败：' + (e as Error).message, 'err');
+    setStatus('重命名失败：' + formatError(e));
+    log('重命名失败：' + formatError(e), 'err');
   }
 }
 
@@ -566,7 +645,7 @@ $('btnMkdir').onclick = async () => {
     log('已新建文件夹 ' + joinPath(cwd, name));
     await refreshList();
   } catch (e) {
-    setStatus('新建文件夹失败：' + (e as Error).message);
+    setStatus('新建文件夹失败：' + formatError(e));
   }
 };
 
@@ -586,8 +665,8 @@ async function uploadFiles(files: FileList | File[]) {
       });
       log('已上传 ' + f.name + ' → ' + target);
     } catch (e) {
-      setStatus('上传失败：' + (e as Error).message);
-      log('上传失败：' + (e as Error).message, 'err');
+      setStatus('上传失败：' + formatError(e));
+      log('上传失败：' + formatError(e), 'err');
     }
   }
   await refreshList();
@@ -625,26 +704,58 @@ async function downloadFile(remotePath: string, name: string) {
     a.download = name;
     a.click();
     URL.revokeObjectURL(a.href);
-    setStatus(`已下载 ${name}（${humanSize(res.size)}）`);
+    setStatus(`已下载 ${name}（${formatBytes(res.size)}）`);
     log('已下载 ' + remotePath);
   } catch (e) {
-    setStatus('下载失败：' + (e as Error).message);
-    log('下载失败：' + (e as Error).message, 'err');
+    setStatus('下载失败：' + formatError(e));
+    log('下载失败：' + formatError(e), 'err');
   }
 }
 
-// ---------- Tabs ----------
+// ---------- Tabs + hash 路由（#/terminal #/files #/transfer #/screenshot #/apps #/devtools） ----------
+const TAB_IDS = ['terminal', 'files', 'transfer', 'screenshot', 'apps', 'devtools'] as const;
+type TabId = (typeof TAB_IDS)[number];
+
+function resolveHash(): TabId {
+  const raw = location.hash.replace(/^#\/?/, '').split(/[?&]/)[0];
+  return (TAB_IDS as readonly string[]).includes(raw) ? (raw as TabId) : 'terminal';
+}
+
+function showTab(id: TabId, updateHash: boolean) {
+  document.querySelectorAll('.tab').forEach((t) => {
+    t.classList.toggle('active', (t as HTMLElement).dataset.tab === id);
+  });
+  document.querySelectorAll('.tabpane').forEach((p) => {
+    p.classList.toggle('active', p.id === `pane-${id}`);
+  });
+  if (updateHash && location.hash !== `#/${id}`) {
+    try { history.replaceState(null, '', `#/${id}`); } catch { /* ignore */ }
+  }
+  try { fitAddon.fit(); } catch { /* ignore */ }
+  if (id === 'terminal') {
+    if (termMode === 'exec') execInput.focus(); else term.focus();
+  }
+}
+
 document.querySelectorAll('.tab').forEach((tab) => {
   tab.addEventListener('click', () => {
-    document.querySelectorAll('.tab').forEach((t) => t.classList.remove('active'));
-    document.querySelectorAll('.tabpane').forEach((p) => p.classList.remove('active'));
-    tab.classList.add('active');
-    document.getElementById('pane-' + (tab as HTMLElement).dataset.tab)?.classList.add('active');
-    try { fitAddon.fit(); } catch { /* ignore */ }
-    if ((tab as HTMLElement).dataset.tab === 'term') term.focus();
+    showTab((tab as HTMLElement).dataset.tab as TabId, true);
   });
 });
+window.addEventListener('hashchange', () => showTab(resolveHash(), false));
+showTab(resolveHash(), false);
 
 $('btnClearLog').onclick = () => { $('logBody').innerHTML = ''; };
+
+// 点浮层外面收起设备信息
+document.addEventListener('click', (ev) => {
+  const pop = $('devicePop');
+  if (pop.hidden) return;
+  const target = ev.target as Node;
+  if (!pop.contains(target) && target !== badge && !badge.contains(target)) pop.hidden = true;
+});
+
+// 面板（传输 / 截图 / 应用 / WebView 调试）
+initPanels();
 
 log('WebHDC 就绪。点击“选择设备”开始。');
