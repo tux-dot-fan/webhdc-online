@@ -325,7 +325,7 @@ function initApps(): void {
     } else {
       hapFile = picked;
     }
-    hapName.textContent = hapFile ? `${hapFile.name} · ${formatBytes(hapFile.size)}` : '选择 .hap 安装包';
+    hapName.textContent = hapFile ? `${hapFile.name} · ${formatBytes(hapFile.size)}` : '未选择文件';
     syncHap();
   });
   hapForm.addEventListener('submit', async (ev) => {

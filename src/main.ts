@@ -6,7 +6,7 @@ import { FitAddon } from '@xterm/addon-fit';
 import '@xterm/xterm/css/xterm.css';
 import './style.css';
 import {
-  client, log, safeStr, setConnection, setLogSink,
+  client, log, onConnectionChange, safeStr, setConnection, setLogSink,
 } from './ctx';
 import { formatBytes, formatError, shellQuote as shq } from './util';
 import { initPanels, toggleDevicePop } from './panels';
@@ -757,5 +757,11 @@ document.addEventListener('click', (ev) => {
 
 // 面板（传输 / 截图 / 应用 / WebView 调试）
 initPanels();
+
+// 连接状态变化时同步顶栏状态胶囊（面板触发的状态变化也保持一致）
+onConnectionChange((connected) => {
+  if (connected) setBadge('on', '已连接');
+  else if (badge.textContent !== '连接失败') setBadge('off', '已断开');
+});
 
 log('WebHDC 就绪。点击“选择设备”开始。');
