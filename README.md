@@ -1,5 +1,7 @@
 # WebHDC Online · 浏览器直连鸿蒙设备
 
+直接体验：[链接](https://webhdc.com)
+
 纯前端的 HarmonyOS / OpenHarmony 调试工具：基于 `@webhdc/core`（HDC-over-WebUSB 客户端）+ `xterm.js`。
 不用装 `hdc`，Chrome/Edge 打开网页、插上手机、点一下授权就能用。
 
