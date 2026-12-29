@@ -136,6 +136,13 @@ const THEMES: Record<string, ITheme> = {
     brightBlack: '#5c6370', brightRed: '#e06c75', brightGreen: '#98c379', brightYellow: '#e5c07b',
     brightBlue: '#61afef', brightMagenta: '#c678dd', brightCyan: '#56b6c2', brightWhite: '#ffffff',
   },
+  'GitHub Light': {
+    background: '#ffffff', foreground: '#1f2328', cursor: '#0969da', selectionBackground: '#b6e3ff',
+    black: '#24292f', red: '#cf222e', green: '#116329', yellow: '#7d4e00', blue: '#0969da',
+    magenta: '#8250df', cyan: '#1b7c83', white: '#57606a',
+    brightBlack: '#57606a', brightRed: '#a40e26', brightGreen: '#116329', brightYellow: '#7d4e00',
+    brightBlue: '#0550ae', brightMagenta: '#6639ba', brightCyan: '#1b6b73', brightWhite: '#424a53',
+  },
   'Solarized Dark': {
     background: '#002b36', foreground: '#839496', cursor: '#93a1a1', selectionBackground: '#073642',
     black: '#073642', red: '#dc322f', green: '#859900', yellow: '#b58900', blue: '#268bd2',
@@ -226,8 +233,41 @@ applyTheme(savedTheme);
 updateTermInfo();
 themeSel.onchange = () => {
   applyTheme(themeSel.value);
-  try { localStorage.setItem('webhdc.theme', themeSel.value); } catch { /* ignore */ }
+  termThemeManual = true;
+  try {
+    localStorage.setItem('webhdc.theme', themeSel.value);
+    localStorage.setItem('webhdc.themeManual', '1');
+  } catch { /* ignore */ }
 };
+
+// ---------- 明暗主题（参考 Tango 的浅色配色） ----------
+type AppTheme = 'dark' | 'light';
+let termThemeManual = false;
+try { termThemeManual = localStorage.getItem('webhdc.themeManual') === '1'; } catch { /* ignore */ }
+let appTheme: AppTheme = 'dark';
+try {
+  const saved = localStorage.getItem('webhdc.appTheme');
+  if (saved === 'light' || saved === 'dark') appTheme = saved;
+  else if (window.matchMedia('(prefers-color-scheme: light)').matches) appTheme = 'light';
+} catch { /* ignore */ }
+
+function applyAppTheme(next: AppTheme) {
+  appTheme = next;
+  document.documentElement.dataset.theme = next;
+  try { localStorage.setItem('webhdc.appTheme', next); } catch { /* ignore */ }
+  // 终端配色跟随明暗默认值（仅当用户没手动选过终端配色时）
+  if (!termThemeManual) {
+    const cur = themeSel.value;
+    if (next === 'light' && cur === 'GitHub Dark') applyTheme('GitHub Light');
+    else if (next === 'dark' && cur === 'GitHub Light') applyTheme('GitHub Dark');
+  }
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  if (meta) meta.content = next === 'light' ? '#f3f5f9' : '#080b11';
+}
+applyAppTheme(appTheme);
+$('btnTheme').addEventListener('click', () => {
+  applyAppTheme(appTheme === 'dark' ? 'light' : 'dark');
+});
 
 // 终端模式：交互 shell ⇄ 一次性 exec 命令（带历史）
 let termMode: 'shell' | 'exec' = 'shell';
@@ -313,7 +353,7 @@ modeShellBtn.onclick = () => setTermMode('shell');
 modeExecBtn.onclick = () => setTermMode('exec');
 $('btnTermClear').onclick = () => { term.clear(); if (termMode === 'shell') term.focus(); };
 
-term.writeln('\x1b[38;5;39mWebHDC 终端\x1b[0m');
+term.writeln('\x1b[1;34mWebHDC 终端\x1b[0m');
 term.writeln('提示：交互模式是设备真实 shell；命令模式可执行一次性命令（↑↓ 历史）。');
 term.writeln('');
 
@@ -782,6 +822,94 @@ function applyLogCollapsed(collapsed: boolean) {
 }
 applyLogCollapsed(logCollapsed);
 btnLogToggle.addEventListener('click', () => { logCollapsed = !logCollapsed; applyLogCollapsed(logCollapsed); });
+
+// ---------- 分栏拖拽（左右：侧栏宽度 / 上下：日志高度） ----------
+const NAV_MIN = 168;
+const NAV_MAX = 380;
+const LOG_MIN = 88;
+const LOG_MAX = 520;
+const navResizer = $('resizeNav');
+const logResizer = $('resizeLog');
+let navWidth = 212;
+let logHeight = 156;
+try {
+  navWidth = Number(localStorage.getItem('webhdc.navWidth')) || 212;
+  logHeight = Number(localStorage.getItem('webhdc.logHeight')) || 156;
+} catch { /* ignore */ }
+
+function setNavWidth(w: number, persist = true) {
+  const max = Math.min(NAV_MAX, Math.round(window.innerWidth * 0.42));
+  navWidth = Math.round(Math.max(NAV_MIN, Math.min(max, w)));
+  sidenav.style.setProperty('--nav-w', `${navWidth}px`);
+  if (persist) { try { localStorage.setItem('webhdc.navWidth', String(navWidth)); } catch { /* ignore */ } }
+}
+function setLogHeight(h: number, persist = true) {
+  const max = Math.min(LOG_MAX, Math.round(window.innerHeight * 0.62));
+  logHeight = Math.round(Math.max(LOG_MIN, Math.min(max, h)));
+  logPanel.style.setProperty('--log-h', `${logHeight}px`);
+  if (persist) { try { localStorage.setItem('webhdc.logHeight', String(logHeight)); } catch { /* ignore */ } }
+}
+setNavWidth(navWidth, false);
+setLogHeight(logHeight, false);
+
+function attachResizer(
+  handle: HTMLElement,
+  axis: 'x' | 'y',
+  blocked: () => boolean,
+  read: () => number,
+  apply: (size: number) => void,
+) {
+  const cls = axis === 'x' ? 'resizing-col' : 'resizing-row';
+  handle.addEventListener('pointerdown', (ev) => {
+    if (blocked()) return;
+    ev.preventDefault();
+    try { handle.setPointerCapture(ev.pointerId); } catch { /* 合成事件无真实 pointer，忽略 */ }
+    handle.classList.add('active');
+    document.body.classList.add(cls);
+    const startPos = axis === 'x' ? ev.clientX : ev.clientY;
+    const startSize = read();
+    const onMove = (e: PointerEvent) => {
+      const pos = axis === 'x' ? e.clientX : e.clientY;
+      const delta = pos - startPos;
+      apply(axis === 'x' ? startSize + delta : startSize - delta);
+      try { fitAddon.fit(); } catch { /* ignore */ }
+    };
+    const onUp = () => {
+      handle.classList.remove('active');
+      document.body.classList.remove(cls);
+      handle.removeEventListener('pointermove', onMove);
+      handle.removeEventListener('pointerup', onUp);
+      handle.removeEventListener('pointercancel', onUp);
+      try { fitAddon.fit(); } catch { /* ignore */ }
+    };
+    handle.addEventListener('pointermove', onMove);
+    handle.addEventListener('pointerup', onUp);
+    handle.addEventListener('pointercancel', onUp);
+  });
+  // 键盘可达：方向键每次调 16px
+  handle.addEventListener('keydown', (ev) => {
+    if (blocked()) return;
+    const step = 16;
+    if (axis === 'x' && (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight')) {
+      ev.preventDefault();
+      setNavWidth(read() + (ev.key === 'ArrowRight' ? step : -step));
+    } else if (axis === 'y' && (ev.key === 'ArrowUp' || ev.key === 'ArrowDown')) {
+      ev.preventDefault();
+      setLogHeight(read() + (ev.key === 'ArrowUp' ? step : -step));
+    }
+    try { fitAddon.fit(); } catch { /* ignore */ }
+  });
+}
+
+attachResizer(navResizer, 'x', () => sidenav.classList.contains('collapsed'),
+  () => sidenav.getBoundingClientRect().width, (size) => setNavWidth(size));
+attachResizer(logResizer, 'y', () => logPanel.classList.contains('collapsed'),
+  () => logPanel.getBoundingClientRect().height, (size) => setLogHeight(size));
+
+window.addEventListener('resize', () => {
+  setNavWidth(navWidth, false);
+  setLogHeight(logHeight, false);
+});
 
 $('btnClearLog').onclick = () => { $('logBody').innerHTML = ''; };
 

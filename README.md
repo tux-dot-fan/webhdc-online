@@ -12,6 +12,11 @@
 
 ## 功能（左侧功能导航 6 项 + 右侧内容区，底部可收起日志抽屉；hash 路由 `#/terminal #/files #/transfer #/screenshot #/apps #/devtools`，快捷键 Alt+1..6）
 
+**界面**
+- 明暗双主题：顶栏太阳/月亮按钮切换（默认跟随系统 prefers-color-scheme），浅色参考 Tango（app.tangoapp.dev）的近白底 + 白色卡片 + 蓝紫强调色；终端配色随主题在 GitHub Dark / GitHub Light 间自动切换（手动选过终端配色后不再覆盖）
+- 可拖拽分栏：左侧导航宽度、底部日志高度都能拖动调整（分隔条悬停/拖动高亮，键盘方向键可微调），尺寸记在 localStorage
+- 侧栏可收起为 68px 图标栏、日志可收起为 40px 标题条；≤1040px 侧栏自动图标化，≤760px 变顶部横向功能条
+
 **终端**（`#/terminal`）
 - 两种模式：**交互**（真 PTY shell，`openShell`，退格/Ctrl-C/箭头/颜色）与 **命令**（一次性 `exec`，输入框 + ↑↓ 历史）
 - 10 套配色方案（GitHub Dark / Dracula / One Dark / Solarized Dark & Light / Nord / Gruvbox Dark / Monokai / Tokyo Night / Catppuccin Mocha），记在 localStorage
