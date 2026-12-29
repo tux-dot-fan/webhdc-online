@@ -10,7 +10,7 @@
 - 也可下载单文件 HTML 直接打开：`dist/webhdc.html`（自行 `npm run build:single` 生成）
 - 功能对齐了上游 demo（`yearsyan/webhdc` 的 `apps/demo`）并做了增强
 
-## 功能（左侧功能导航 6 项 + 右侧内容区，底部可收起日志抽屉；hash 路由 `#/terminal #/files #/transfer #/screenshot #/apps #/devtools`，快捷键 Alt+1..6）
+## 功能（左侧功能导航 7 项 + 右侧内容区，底部可收起日志抽屉；hash 路由 `#/terminal #/files #/transfer #/sysmon #/screenshot #/apps #/devtools`，快捷键 Alt+1..7）
 
 **界面**
 - 明暗双主题：顶栏太阳/月亮按钮切换（默认跟随系统 prefers-color-scheme），浅色参考 Tango（app.tangoapp.dev）的近白底 + 白色卡片 + 蓝紫强调色；终端配色随主题在 GitHub Dark / GitHub Light 间自动切换（手动选过终端配色后不再覆盖）
@@ -19,7 +19,7 @@
 
 **终端**（`#/terminal`）
 - 两种模式：**交互**（真 PTY shell，`openShell`，退格/Ctrl-C/箭头/颜色）与 **命令**（一次性 `exec`，输入框 + ↑↓ 历史）
-- 10 套配色方案（GitHub Dark / Dracula / One Dark / Solarized Dark & Light / Nord / Gruvbox Dark / Monokai / Tokyo Night / Catppuccin Mocha），记在 localStorage
+- 11 套配色方案（GitHub Dark / GitHub Light / Dracula / One Dark / Solarized Dark & Light / Nord / Gruvbox Dark / Monokai / Tokyo Night / Catppuccin Mocha），记在 localStorage
 - 连接后自动向设备 shell 注入 `TERM=xterm-256color COLORTERM=truecolor`，让 `ls`/`grep`/`vi`/`top` 出颜色；支持 256 色 / truecolor
 
 **文件**（`#/files`）
@@ -30,6 +30,17 @@
 
 **传输**（`#/transfer`）
 - 指定远端路径的单文件上传 / 下载（带进度条与状态）
+
+**系统监控**（`#/sysmon`）
+- 类 Linux System Monitor：每 1s（可选 1/2/5s）单次 `exec` 采集 `/proc` + `/sys`，实时曲线（最近 60 个采样点）
+- 处理器：总利用率 + 每核利用率/频率（`/proc/stat`、`cpufreq/scaling_cur_freq`）、loadavg、平均/最低/最高频率
+- 内存：已用/可用/缓存/缓冲/Swap（`/proc/meminfo`）
+- 存储 I/O：读写速率 + 各块设备累计（`/proc/diskstats`，按 512B sector 差分）
+- 网络：各接口下行/上行速率与累计（`/proc/net/dev`）
+- 温度：`/sys/class/thermal/thermal_zone*` 按温度排序（≥45°C 橙、≥60°C 红）
+- 电源：电量/状态/电流/电压/电池温度/功率（`/sys/class/power_supply`，功率优先取 `power_now`，否则 `|电流×电压|`）
+- GPU / NPU / 调频：`/sys/class/devfreq/*` 的当前/最高频率与 load，附加探测 `/sys/kernel/debug/gpu_utilization` 等；HarmonyOS 上这些节点通常仅 root 可读，读不到会显示说明
+- 「暂停」「诊断数据源」按钮；只在监视器页可见时轮询，切走/隐藏标签页/断开自动停采
 
 **截图**（`#/screenshot`）
 - `snapshot_display` 截屏 → 拉回浏览器预览 → 下载；自动清理设备临时文件
