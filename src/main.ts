@@ -212,7 +212,7 @@ for (const name of Object.keys(THEMES)) {
   opt.textContent = name;
   themeSel.appendChild(opt);
 }
-function updateTermInfo() { termInfo.textContent = `${term.cols}×${term.rows}`; }
+function updateTermInfo() { termInfo.textContent = `${term.cols}×${term.rows}`; termInfo.title = '终端列数 × 行数'; }
 function applyTheme(name: string) {
   const theme = THEMES[name] ?? THEMES[DEFAULT_THEME];
   term.options.theme = theme;
@@ -313,7 +313,7 @@ modeShellBtn.onclick = () => setTermMode('shell');
 modeExecBtn.onclick = () => setTermMode('exec');
 $('btnTermClear').onclick = () => { term.clear(); if (termMode === 'shell') term.focus(); };
 
-term.writeln('\x1b[38;5;39mWebHDC 终端\x1b[0m — 连接设备后即可交互。');
+term.writeln('\x1b[38;5;39mWebHDC 终端\x1b[0m');
 term.writeln('提示：交互模式是设备真实 shell；命令模式可执行一次性命令（↑↓ 历史）。');
 term.writeln('');
 
@@ -745,6 +745,44 @@ document.querySelectorAll('.tab').forEach((tab) => {
 window.addEventListener('hashchange', () => showTab(resolveHash(), false));
 showTab(resolveHash(), false);
 
+// Alt+1..6 快捷切换功能
+window.addEventListener('keydown', (ev) => {
+  if (!ev.altKey || ev.ctrlKey || ev.metaKey) return;
+  const idx = Number(ev.key) - 1;
+  if (Number.isInteger(idx) && idx >= 0 && idx < TAB_IDS.length) {
+    ev.preventDefault();
+    showTab(TAB_IDS[idx], true);
+  }
+});
+
+// 左侧功能栏收起 / 展开
+const sidenav = $('sidenav');
+let navCollapsed = false;
+try { navCollapsed = localStorage.getItem('webhdc.navCollapsed') === '1'; } catch { /* ignore */ }
+function applyNavCollapsed(collapsed: boolean) {
+  sidenav.classList.toggle('collapsed', collapsed);
+  try { localStorage.setItem('webhdc.navCollapsed', collapsed ? '1' : '0'); } catch { /* ignore */ }
+  window.dispatchEvent(new Event('resize'));
+}
+applyNavCollapsed(navCollapsed);
+$('btnNavCollapse').addEventListener('click', () => { navCollapsed = !navCollapsed; applyNavCollapsed(navCollapsed); });
+
+// 底部日志抽屉收起 / 展开
+const logPanel = $('logPanel');
+const btnLogToggle = $<HTMLButtonElement>('btnLogToggle');
+let logCollapsed = false;
+try { logCollapsed = localStorage.getItem('webhdc.logCollapsed') === '1'; } catch { /* ignore */ }
+function applyLogCollapsed(collapsed: boolean) {
+  logPanel.classList.toggle('collapsed', collapsed);
+  btnLogToggle.dataset.collapsed = collapsed ? '1' : '0';
+  $('logToggleLabel').textContent = collapsed ? '展开' : '收起';
+  btnLogToggle.title = collapsed ? '展开日志' : '收起日志';
+  try { localStorage.setItem('webhdc.logCollapsed', collapsed ? '1' : '0'); } catch { /* ignore */ }
+  window.dispatchEvent(new Event('resize'));
+}
+applyLogCollapsed(logCollapsed);
+btnLogToggle.addEventListener('click', () => { logCollapsed = !logCollapsed; applyLogCollapsed(logCollapsed); });
+
 $('btnClearLog').onclick = () => { $('logBody').innerHTML = ''; };
 
 // 点浮层外面收起设备信息
@@ -764,4 +802,4 @@ onConnectionChange((connected) => {
   else if (badge.textContent !== '连接失败') setBadge('off', '已断开');
 });
 
-log('WebHDC 就绪。点击“选择设备”开始。');
+log('WebHDC 就绪。');

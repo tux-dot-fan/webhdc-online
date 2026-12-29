@@ -10,7 +10,7 @@
 - 也可下载单文件 HTML 直接打开：`dist/webhdc.html`（自行 `npm run build:single` 生成）
 - 功能对齐了上游 demo（`yearsyan/webhdc` 的 `apps/demo`）并做了增强
 
-## 功能（6 个标签页，hash 路由 `#/terminal #/files #/transfer #/screenshot #/apps #/devtools`）
+## 功能（左侧功能导航 6 项 + 右侧内容区，底部可收起日志抽屉；hash 路由 `#/terminal #/files #/transfer #/screenshot #/apps #/devtools`，快捷键 Alt+1..6）
 
 **终端**（`#/terminal`）
 - 两种模式：**交互**（真 PTY shell，`openShell`，退格/Ctrl-C/箭头/颜色）与 **命令**（一次性 `exec`，输入框 + ↑↓ 历史）
