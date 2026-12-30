@@ -3,6 +3,9 @@
   "name": "webhdc",
   "main": "worker/index.ts",
   "compatibility_date": "2026-12-30",
+  // 同时保留 https://webhdc.dean-sinaean.workers.dev（有 routes 时默认会被关闭，这里显式打开）
+  "workers_dev": true,
+  "preview_urls": false,
   // 静态资源：直接托管 docs/（npm run build:single 生成的单文件应用 + HAP + devtools-frame）
   "assets": {
     "directory": "./docs",
@@ -13,5 +16,10 @@
   },
   "observability": {
     "enabled": true
-  }
+  },
+  // 把自有域名（Cloudflare zone: webhdc.com）的请求路由到这个 Worker
+  "routes": [
+    { "pattern": "webhdc.com/*", "zone_name": "webhdc.com" },
+    { "pattern": "www.webhdc.com/*", "zone_name": "webhdc.com" }
+  ]
 }

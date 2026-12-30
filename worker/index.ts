@@ -12,6 +12,12 @@ export default {
   async fetch(request, env): Promise<Response> {
     const url = new URL(request.url);
 
+    // WebUSB 需要安全上下文：http 一律 301 到 https（同时省掉改 Cloudflare 的 Always Use HTTPS 设置）
+    if (url.protocol === 'http:') {
+      url.protocol = 'https:';
+      return Response.redirect(url.toString(), 301);
+    }
+
     if (url.pathname === '/__health') {
       return Response.json({ ok: true, worker: 'webhdc', now: new Date().toISOString() });
     }

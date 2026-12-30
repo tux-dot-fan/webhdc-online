@@ -5,8 +5,8 @@
 纯前端的 HarmonyOS / OpenHarmony 调试工具：基于 `@webhdc/core`（HDC-over-WebUSB 客户端）+ `xterm.js`。
 不用装 `hdc`，Chrome/Edge 打开网页、插上手机、点一下授权就能用。
 
-- 在线版（GitHub Pages）：https://tux-dot-fan.github.io/webhdc-online/
-- 在线版（Cloudflare Worker）：https://webhdc.dean-sinaean.workers.dev
+- 在线版：https://webhdc.com （Cloudflare Worker；`www.webhdc.com` 同站）
+- 备用：https://webhdc.dean-sinaean.workers.dev （workers.dev）、https://tux-dot-fan.github.io/webhdc-online/ （GitHub Pages）
 - 仓库：https://github.com/tux-dot-fan/webhdc-online
 - 也可下载单文件 HTML 直接打开：`dist/webhdc.html`（自行 `npm run build:single` 生成）
 - 功能对齐了上游 demo（`yearsyan/webhdc` 的 `apps/demo`）并做了增强
@@ -89,18 +89,20 @@ npm run cf:deploy        # 部署（改完 docs/ 后重新跑一遍即可更新�
 
 同一份 `docs/` 产物有两处线上：
 
-- **GitHub Pages**：https://webhdc.com （`docs/` 目录直接托管，`docs/CNAME`）
-- **Cloudflare Worker**（`wrangler.jsonc` + `worker/index.ts`）：
+- **Cloudflare Worker（主站）**：https://webhdc.com （`wrangler.jsonc` + `worker/index.ts`）
   - Workers Static Assets 绑定 `ASSETS` → `docs/`，`run_worker_first: true` 让请求先过 Worker；
-    Worker 只做方法限制（GET/HEAD，其余 405）、安全头（`x-content-type-options`、
+    Worker 做：http→https 301、GET/HEAD 白名单（其余 405）、安全头（`x-content-type-options`、
     `referrer-policy`）、缓存策略（`/`、`index.html`、`devtools-frame` 为 `no-cache`，
     `.hap` 10 分钟，图标 1 天）和 `/__health` 探活。
+  - 域名：`webhdc.com` 的 DNS 已托管在 Cloudflare（zone id `240be970e5e77dd69554c0b516946613`，
+    NS `eva.ns.cloudflare.com` / `fattouche.ns.cloudflare.com`），通过 Worker **Routes**
+    `webhdc.com/*` 与 `www.webhdc.com/*` 指向该 Worker（自动签发 Universal SSL）。
   - `npm run cf:deploy` 会同时上传 `worker/index.ts` 和 `docs/` 下 7 个资源
     （`index.html`、`webhdc-cast.hap`、`devtools-frame.html`、favicon 等）。
   - `worker/worker-configuration.d.ts` 由 `npm run cf:types` 生成（只含 `Env` 绑定，不含运行时大类型）。
-  - 注意：`*.workers.dev` 在中国大陆可能无法直连（DNS 污染 / TLS 被重置）；
-    需要国内可直连时，可在 Cloudflare 账号里的自有域名（如 `webadb.online`）下给这个 Worker
-    绑一个 Custom Domain（`webhdc.<域名>`），或在 Cloudflare 托管 `webhdc.com` 后把域名指向 Worker。
+  - `workers_dev: true` 保留 https://webhdc.dean-sinaean.workers.dev 作为备用入口
+    （注意 `*.workers.dev` 在中国大陆通常无法直连）。
+- **GitHub Pages（备用）**：https://tux-dot-fan.github.io/webhdc-online/ （`docs/` 目录直接托管；`docs/CNAME` 仍保留）
 
 ## 使用
 
