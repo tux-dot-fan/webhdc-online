@@ -4,6 +4,54 @@
 
 const CLIENT_ID_KEY = 'webhdc.agent.clientId';
 const CREDITS_EVENT = 'webhdc:credits';
+const PENDING_KEY = 'webhdc.agent.pendingPurchase';
+
+/** 全站共享的语言偏好（个人页语言下拉写入，登录/发信/支付 locale 共用） */
+export function readSavedLocale(): string {
+  try {
+    return localStorage.getItem('webhdc.lang') || 'zh-CN';
+  } catch {
+    return 'zh-CN';
+  }
+}
+
+let cachedCredits: number | null = null;
+
+export interface PendingPurchase {
+  /** 下单前已显示的积分（未知则为 null），用于判断 webhook 是否已入账 */
+  before: number | null;
+  at: number;
+}
+
+export function readPendingPurchase(): PendingPurchase | null {
+  try {
+    const raw = localStorage.getItem(PENDING_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { before?: unknown; at?: unknown };
+    const before = typeof parsed.before === 'number' && Number.isFinite(parsed.before) ? parsed.before : null;
+    const at = typeof parsed.at === 'number' && Number.isFinite(parsed.at) ? parsed.at : 0;
+    return { before, at };
+  } catch {
+    return null;
+  }
+}
+
+export function clearPendingPurchase(): void {
+  try {
+    localStorage.removeItem(PENDING_KEY);
+  } catch {
+    // 忽略
+  }
+}
+
+function savePendingPurchase(): void {
+  try {
+    const pending: PendingPurchase = { before: cachedCredits, at: Date.now() };
+    localStorage.setItem(PENDING_KEY, JSON.stringify(pending));
+  } catch {
+    // 忽略
+  }
+}
 
 type CreditsListener = (credits: number) => void;
 
@@ -24,7 +72,8 @@ export function getClientId(): string {
 
 export function notifyCredits(credits: number): void {
   if (!Number.isFinite(credits)) return;
-  window.dispatchEvent(new CustomEvent<number>(CREDITS_EVENT, { detail: Math.max(0, Math.floor(credits)) }));
+  cachedCredits = Math.max(0, Math.floor(credits));
+  window.dispatchEvent(new CustomEvent<number>(CREDITS_EVENT, { detail: cachedCredits }));
 }
 
 export function onCredits(cb: CreditsListener): void {
@@ -54,12 +103,12 @@ export interface CheckoutResult {
   error?: string;
 }
 
-export async function startCheckout(locale = 'zh-CN'): Promise<CheckoutResult> {
+export async function startCheckout(locale?: string): Promise<CheckoutResult> {
   try {
     const res = await fetch('/api/agent/checkout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ clientId: getClientId(), locale }),
+      body: JSON.stringify({ clientId: getClientId(), locale: locale ?? readSavedLocale() }),
     });
     const data = (await res.json().catch(() => ({}))) as { url?: string; error?: { message?: string } | string };
     if (!res.ok || !data.url) {
@@ -71,6 +120,7 @@ export async function startCheckout(locale = 'zh-CN'): Promise<CheckoutResult> {
       };
       return { error: msg ? (zh[msg] ?? msg) : `无法创建支付会话（HTTP ${res.status}）` };
     }
+    savePendingPurchase();
     return { url: data.url };
   } catch (e) {
     return { error: e instanceof Error ? e.message : '网络错误' };

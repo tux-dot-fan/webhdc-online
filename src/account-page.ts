@@ -1,7 +1,7 @@
 // /account 个人中心独立页面（account.html 内联脚本，esbuild 打包）
 // 功能：账号资料、剩余积分、刷新、充值 / 购买积分（Stripe Checkout，动态价格）、退出登录。
 // 多语言：8 种语言（zh-CN / en / ja / ko / ru / es / pt-BR / de），自动跟随浏览器语言，可手动切换并记忆。
-import { fetchCredits, fetchPricing, formatMoney, onCredits, startCheckout, type Pricing } from './credits';
+import { clearPendingPurchase, fetchCredits, fetchPricing, formatMoney, onCredits, readPendingPurchase, startCheckout, type Pricing } from './credits';
 
 interface PublicUser {
   id: string;
@@ -47,6 +47,8 @@ const STRINGS: Record<Locale, Dict> = {
     buyCreating: '正在创建支付…',
     buyOpened: '已在新标签页打开 Stripe 支付页面。支付完成后回到本页，余额会自动刷新；如未刷新请点「刷新」。',
     buyUnavailable: '支付暂不可用，请稍后再试。',
+    confirming: '正在确认支付到账…',
+    payDelayed: '支付已完成，积分到账可能有延迟，页面会自动刷新余额。',
     paySuccess: '支付完成，积分已到账。',
     footNote: '积分与当前浏览器绑定（浏览器本地 clientId）：清除站点数据、换浏览器或换设备后，积分不会自动跟随账号迁移。',
     logout: '退出登录',
@@ -72,6 +74,8 @@ const STRINGS: Record<Locale, Dict> = {
     buyCreating: 'Creating checkout…',
     buyOpened: 'Stripe checkout opened in a new tab. After paying, come back to this page and the balance will refresh automatically (or press Refresh).',
     buyUnavailable: 'Payments are temporarily unavailable. Please try again later.',
+    confirming: 'Confirming payment…',
+    payDelayed: 'Payment received. Credits may take a moment to appear — this page keeps refreshing automatically.',
     paySuccess: 'Payment complete. Credits added.',
     footNote: 'Credits are tied to this browser (local clientId): clearing site data or switching browsers/devices will not carry them over with your account.',
     logout: 'Sign out',
@@ -97,6 +101,8 @@ const STRINGS: Record<Locale, Dict> = {
     buyCreating: '決済ページを作成中…',
     buyOpened: '新しいタブで Stripe の決済ページを開きました。支払い後このページに戻ると残高が自動更新されます（更新されない場合は「更新」を押してください）。',
     buyUnavailable: '決済は一時的に利用できません。しばらくしてからお試しください。',
+    confirming: '決済の反映を確認中…',
+    payDelayed: '決済が完了しました。クレジットの反映に少し時間がかかる場合があります（このページは自動で更新されます）。',
     paySuccess: '決済完了。クレジットが追加されました。',
     footNote: 'クレジットは現在のブラウザ（ローカル clientId）に紐づきます。サイトデータを削除したり、ブラウザ・端末を変更するとアカウントに引き継がれません。',
     logout: 'ログアウト',
@@ -122,6 +128,8 @@ const STRINGS: Record<Locale, Dict> = {
     buyCreating: '결제 페이지 생성 중…',
     buyOpened: '새 탭에서 Stripe 결제 페이지를 열었습니다. 결제 후 이 페이지로 돌아오면 잔액이 자동으로 갱신됩니다(안 되면 「새로고침」을 누르세요).',
     buyUnavailable: '결제를 일시적으로 사용할 수 없습니다. 잠시 후 다시 시도해 주세요.',
+    confirming: '결제 반영 확인 중…',
+    payDelayed: '결제가 완료되었습니다. 크레딧 반영이 조금 늦어질 수 있으며, 이 페이지는 자동으로 새로고침됩니다.',
     paySuccess: '결제 완료. 크레딧이 충전되었습니다.',
     footNote: '크레딧은 현재 브라우저(로컬 clientId)에 연결됩니다. 사이트 데이터를 삭제하거나 브라우저/기기를 바꾸면 계정으로 이전되지 않습니다.',
     logout: '로그아웃',
@@ -147,6 +155,8 @@ const STRINGS: Record<Locale, Dict> = {
     buyCreating: 'Создаём оплату…',
     buyOpened: 'Оплата Stripe открыта в новой вкладке. После оплаты вернитесь на эту страницу — баланс обновится автоматически (или нажмите «Обновить»).',
     buyUnavailable: 'Оплата временно недоступна. Попробуйте позже.',
+    confirming: 'Проверяем поступление оплаты…',
+    payDelayed: 'Оплата получена. Кредиты могут зачислиться с задержкой — страница обновляет баланс автоматически.',
     paySuccess: 'Оплата выполнена. Кредиты начислены.',
     footNote: 'Кредиты привязаны к этому браузеру (локальный clientId): при очистке данных сайта или смене браузера/устройства они не переносятся с аккаунтом.',
     logout: 'Выйти',
@@ -172,6 +182,8 @@ const STRINGS: Record<Locale, Dict> = {
     buyCreating: 'Creando pago…',
     buyOpened: 'Se abrió la página de pago de Stripe en una nueva pestaña. Al volver a esta página tras pagar, el saldo se actualizará automáticamente (o pulsa «Actualizar»).',
     buyUnavailable: 'Los pagos no están disponibles temporalmente. Inténtalo más tarde.',
+    confirming: 'Confirmando el pago…',
+    payDelayed: 'Pago recibido. Los créditos pueden tardar un momento en aparecer; esta página se actualiza automáticamente.',
     paySuccess: 'Pago completado. Créditos añadidos.',
     footNote: 'Los créditos están vinculados a este navegador (clientId local): borrar los datos del sitio o cambiar de navegador/dispositivo no los transfiere con tu cuenta.',
     logout: 'Cerrar sesión',
@@ -197,6 +209,8 @@ const STRINGS: Record<Locale, Dict> = {
     buyCreating: 'Criando pagamento…',
     buyOpened: 'A página de pagamento do Stripe foi aberta em uma nova aba. Ao voltar para esta página após pagar, o saldo será atualizado automaticamente (ou clique em «Atualizar»).',
     buyUnavailable: 'Pagamentos temporariamente indisponíveis. Tente novamente mais tarde.',
+    confirming: 'Confirmando o pagamento…',
+    payDelayed: 'Pagamento recebido. Os créditos podem levar um momento para aparecer; esta página atualiza automaticamente.',
     paySuccess: 'Pagamento concluído. Créditos adicionados.',
     footNote: 'Os créditos ficam vinculados a este navegador (clientId local): limpar os dados do site ou trocar de navegador/dispositivo não os transfere para a conta.',
     logout: 'Sair',
@@ -222,6 +236,8 @@ const STRINGS: Record<Locale, Dict> = {
     buyCreating: 'Zahlung wird erstellt…',
     buyOpened: 'Die Stripe-Zahlungsseite wurde in einem neuen Tab geöffnet. Kehre nach der Zahlung auf diese Seite zurück – das Guthaben aktualisiert sich automatisch (oder klicke auf „Aktualisieren“).',
     buyUnavailable: 'Zahlungen sind vorübergehend nicht verfügbar. Bitte später erneut versuchen.',
+    confirming: 'Zahlung wird bestätigt…',
+    payDelayed: 'Zahlung erhalten. Das Guthaben kann sich leicht verzögern – diese Seite aktualisiert automatisch.',
     paySuccess: 'Zahlung abgeschlossen. Guthaben gutgeschrieben.',
     footNote: 'Das Guthaben ist an diesen Browser gebunden (lokale clientId): Beim Löschen der Websitedaten oder einem Browser-/Gerätewechsel wird es nicht mit dem Konto übertragen.',
     logout: 'Abmelden',
@@ -241,25 +257,11 @@ function detectLocale(): Locale {
   } catch {
     saved = '';
   }
-  const valid = (code: string): Locale | null => LOCALES.find((l) => l.id.toLowerCase() === code.toLowerCase())?.id ?? null;
   if (saved) {
-    const hit = valid(saved);
-    if (hit) return hit;
+    const hit = LOCALES.find((l) => l.id.toLowerCase() === saved.toLowerCase());
+    if (hit) return hit.id;
   }
-  const candidates = typeof navigator.languages !== 'undefined' && navigator.languages.length > 0
-    ? navigator.languages
-    : [navigator.language || 'zh-CN'];
-  for (const cand of candidates) {
-    const low = (cand || '').toLowerCase();
-    if (low.startsWith('zh')) return 'zh-CN';
-    if (low.startsWith('en')) return 'en';
-    if (low.startsWith('ja')) return 'ja';
-    if (low.startsWith('ko')) return 'ko';
-    if (low.startsWith('ru')) return 'ru';
-    if (low.startsWith('es')) return 'es';
-    if (low.startsWith('pt')) return 'pt-BR';
-    if (low.startsWith('de')) return 'de';
-  }
+  // 主页目前只有简体中文：没有显式切换过语言时固定用 zh-CN，不跟随浏览器语言
   return 'zh-CN';
 }
 
@@ -490,17 +492,75 @@ async function boot(): Promise<void> {
     void refreshCredits();
   });
 
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) void refreshCredits();
+  });
+
   const params = new URLSearchParams(location.search);
   if (params.get('agentCredits') === 'success') {
-    setStatus({ key: 'paySuccess' });
     params.delete('agentCredits');
     const qs = params.toString();
     history.replaceState(null, '', `${location.pathname}${qs ? `?${qs}` : ''}${location.hash}`);
+    void waitForCreditsCredit();
+  } else {
+    // 从支付页取消回来：丢弃挂起的下单记录
+    if (readPendingPurchase()) clearPendingPurchase();
   }
 
   pricing = await fetchPricing();
   const buyBtn = byId<HTMLButtonElement>('buy');
   if (buyBtn) buyBtn.textContent = buyLabel();
+}
+
+let creditWatchTimer: number | null = null;
+
+/** 支付回跳后自动确认到账：每 1.5s 拉一次余额，直到超过下单前余额或超时（最多 60s） */
+async function waitForCreditsCredit(): Promise<void> {
+  const pending = readPendingPurchase();
+  const before = pending ? pending.before : null;
+  setStatus({ key: 'confirming' });
+  const startedAt = Date.now();
+  let last: number | null = null;
+  let stable = 0;
+  const stop = (): void => {
+    if (creditWatchTimer !== null) {
+      window.clearInterval(creditWatchTimer);
+      creditWatchTimer = null;
+    }
+  };
+  const finish = (key: string): void => {
+    clearPendingPurchase();
+    stop();
+    setStatus({ key });
+  };
+  const check = async (): Promise<void> => {
+    const n = await fetchCredits();
+    if (n !== null) {
+      if (before !== null) {
+        if (n > before) {
+          finish('paySuccess');
+          return;
+        }
+      } else if (last !== null && n === last) {
+        stable += 1;
+        if (stable >= 2 && Date.now() - startedAt > 3000) {
+          finish('paySuccess');
+          return;
+        }
+      } else {
+        stable = 0;
+      }
+      last = n;
+    }
+    if (Date.now() - startedAt > 60000) {
+      stop();
+      setStatus({ key: 'payDelayed' });
+    }
+  };
+  creditWatchTimer = window.setInterval(() => {
+    void check();
+  }, 1500);
+  void check();
 }
 
 void boot();

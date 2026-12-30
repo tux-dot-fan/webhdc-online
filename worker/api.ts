@@ -432,6 +432,11 @@ async function agentCheckout(request: Request, env: AuthEnv): Promise<Response> 
   if (!clientId) return json({ error: { code: 'NO_CLIENT', message: 'Missing clientId.' } }, 400);
   const cfg = await readConfig(env);
 
+  // 已登录用户直接把邮箱带给 Stripe Checkout（customer_email 预填，不用再手填）
+  const session = await getSession(request, env);
+  const buyerEmail = (session?.user.email ?? '').trim();
+  const emailParam = EMAIL_RE.test(buyerEmail) ? buyerEmail : '';
+
   const dynamicPricing = cfg.stripeAmount > 0;
   if (cfg.stripeSecretKey && (cfg.stripePriceId || dynamicPricing)) {
     const origin = new URL(request.url).origin;
@@ -468,6 +473,10 @@ async function agentCheckout(request: Request, env: AuthEnv): Promise<Response> 
       params.set('client_reference_id', clientId);
       params.set('metadata[clientId]', clientId);
       params.set('metadata[credits]', String(credits));
+      if (emailParam) {
+        params.set('customer_email', emailParam);
+        params.set('metadata[email]', emailParam);
+      }
       params.set('locale', stripeLocale);
       // 让 Stripe 按客户所在地展示本地货币与本地支付方式
       if (adaptivePricing) params.set('adaptive_pricing[enabled]', 'true');

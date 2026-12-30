@@ -105,6 +105,15 @@ function errorText(data: unknown, status: number): string {
   return `请求失败（HTTP ${status}）`;
 }
 
+/** 与个人页共用的语言偏好（localStorage webhdc.lang，默认 zh-CN） */
+function savedLocale(): string {
+  try {
+    return localStorage.getItem('webhdc.lang') || 'zh-CN';
+  } catch {
+    return 'zh-CN';
+  }
+}
+
 /** 登录成功后的跳转：支持 ?next=/account（只允许站内路径） */
 function redirectNext(): void {
   const next = new URLSearchParams(location.search).get('next') ?? '';
@@ -282,7 +291,7 @@ async function sendCode(): Promise<void> {
   try {
     const { ok, status, data } = await api<{ ok?: boolean; resendAfter?: number; error?: unknown }>(
       '/api/auth/request-code',
-      { email, locale: 'zh-CN' },
+      { email, locale: savedLocale() },
     );
     if (!ok) {
       setError(errorText(data, status));
