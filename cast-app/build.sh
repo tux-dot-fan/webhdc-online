@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Build + sign the WebHDC Cast HAP (HarmonyOS CLI, no DevEco Studio).
-#   ./build.sh            # assembleHap + jarsigner + 同步 hap 到 ../docs 与 ../public
+#   ./build.sh            # assembleHap + jarsigner（自签调试）+ 同步 hap 到 ../docs 与 ../public
 #   ./build.sh unsigned   # 只构建，不签名
+#   ./build.sh agc        # assembleHap + hap-sign-tool（AGC 证书/Profile，材料放 signing/）
 #   ./build.sh clean
 set -euo pipefail
 
@@ -13,6 +14,13 @@ WEB_ROOT="$(cd "$PROJECT_DIR/.." && pwd)"
 KEYSTORE="$PROJECT_DIR/webhdc-debug.jks"
 KEY_ALIAS="webhdc-cast"
 KEY_PASS="openharmony-openharmony-oh-12345678"
+HAP_SIGN_TOOL="$SDK_DIR/toolchains/lib/hap-sign-tool.jar"
+
+# AGC 签名材料目录（已在 .gitignore 里，绝不入库）
+# 约定文件名：signing/app.p12  signing/app.cer  signing/app.p7b
+# 密码来源（按优先级）：环境变量 SIGN_STORE_PASS/SIGN_KEY_PASS，或 signing/passwords.env
+SIGN_DIR="$PROJECT_DIR/signing"
+
 
 export DEVECO_SDK_HOME="$SDK_DIR"
 export NODE_HOME=${NODE_HOME:-/home/dean/.hermes/node}
@@ -67,11 +75,42 @@ if [[ "$ACTION" == "unsigned" ]]; then
   exit 0
 fi
 
-ensure_keystore
 SIGNED="$PROJECT_DIR/entry/build/default/outputs/default/entry-default-signed.hap"
-"$JAVA_HOME/bin/jarsigner" -keystore "$KEYSTORE" -storepass "$KEY_PASS" -keypass "$KEY_PASS" \
-  -signedjar "$SIGNED" "$HAP" "$KEY_ALIAS" >/dev/null
-log "✅ signed: $SIGNED ($(stat -c%s "$SIGNED") bytes)"
+
+if [[ "$ACTION" == "agc" ]]; then
+  # ---------- AGC 签名（hap-sign-tool，正式调试/发布证书 + Profile） ----------
+  STORE="$SIGN_DIR/app.p12"
+  CERT="$SIGN_DIR/app.cer"
+  PROFILE="$SIGN_DIR/app.p7b"
+  [[ -f "$STORE" ]] || die "缺少 $STORE（AGC 密钥库，放本地 signing/，不入库）"
+  [[ -f "$CERT" ]] || die "缺少 $CERT（AGC 下载的调试/发布证书）"
+  [[ -f "$PROFILE" ]] || die "缺少 $PROFILE（AGC 下载的 Profile）"
+  [[ -f "$HAP_SIGN_TOOL" ]] || die "找不到 hap-sign-tool.jar：$HAP_SIGN_TOOL"
+  if [[ -f "$SIGN_DIR/passwords.env" ]]; then
+    # shellcheck disable=SC1091
+    source "$SIGN_DIR/passwords.env"
+  fi
+  : "${SIGN_ALIAS:=webhdc-cast}"
+  : "${SIGN_STORE_PASS:?需要 SIGN_STORE_PASS（环境变量或 signing/passwords.env）}"
+  : "${SIGN_KEY_PASS:=$SIGN_STORE_PASS}"
+  log "hap-sign-tool sign-app（localSign, alias=$SIGN_ALIAS）"
+  "$JAVA_HOME/bin/java" -jar "$HAP_SIGN_TOOL" sign-app \
+    -mode localSign -keyAlias "$SIGN_ALIAS" -keyPwd "$SIGN_KEY_PASS" \
+    -keystoreFile "$STORE" -keystorePwd "$SIGN_STORE_PASS" \
+    -appCertFile "$CERT" -profileFile "$PROFILE" -profileSigned 1 \
+    -signAlg SHA256withECDSA -signCode 1 -compatibleVersion 12 \
+    -inFile "$HAP" -outFile "$SIGNED" 2>&1 | tail -3
+  [[ -f "$SIGNED" ]] || die "签名失败，未产出 $SIGNED"
+  "$JAVA_HOME/bin/java" -jar "$HAP_SIGN_TOOL" verify-app -inFile "$SIGNED" \
+    -outCertChain "$PROJECT_DIR/entry/build/default/outputs/default/verify-chain.cer" \
+    -outProfile "$PROJECT_DIR/entry/build/default/outputs/default/verify-profile.p7b" 2>&1 | tail -2
+  log "✅ signed (AGC): $SIGNED ($(stat -c%s "$SIGNED") bytes)"
+else
+  ensure_keystore
+  "$JAVA_HOME/bin/jarsigner" -keystore "$KEYSTORE" -storepass "$KEY_PASS" -keypass "$KEY_PASS" \
+    -signedjar "$SIGNED" "$HAP" "$KEY_ALIAS" >/dev/null
+  log "✅ signed (jarsigner 自签): $SIGNED ($(stat -c%s "$SIGNED") bytes)"
+fi
 
 # 同步到站点（Pages 托管 docs/，public/ 供 vite dist 使用）
 mkdir -p "$WEB_ROOT/docs" "$WEB_ROOT/public"

@@ -48,7 +48,7 @@
 - 浏览器：`aa start -b com.webhdc.cast -a EntryAbility` → `forward('localabstract:webhdc_cast')` → 解析 SPS 构造 `avc1.PPCCLL` → WebCodecs `VideoDecoder`（`annexb`）解码到 canvas；未安装组件时自动下载 `./webhdc-cast.hap` → `sendFile` → `bm install -p`
 - 触控：点击/拖动 → `uitest uiInput click|swipe`，返回/Home → `uitest uiInput keyEvent`；状态条显示 fps / 分辨率 / 码率 / 帧数
 - 限制与前提：手机每次开始投屏会弹系统录屏授权（点「允许」）；HAP 是 jarsigner 自签名调试包，正式 HarmonyOS 设备可能拒绝安装（被拒时需用 DevEco 自动签名 / AGC 调试证书重打）；分辨率固定为短边 720，暂不处理横竖屏旋转
-- 构建：`cd cast-app && ./build.sh`（构建 + 签名并把 HAP 同步到 `docs/` 与 `public/`，浏览器自动安装用的就是它）
+- 构建：`cd cast-app && ./build.sh`（构建 + jarsigner 自签并把 HAP 同步到 `docs/` 与 `public/`）；`./build.sh agc` 用 AGC 证书/Profile 走 `hap-sign-tool` 正规签名（材料放本地 `cast-app/signing/`，**不入库**，见 `cast-app/SIGNING.md`）
 
 **截图**（`#/screenshot`）
 - `snapshot_display` 截屏 → 拉回浏览器预览 → 下载；自动清理设备临时文件
