@@ -1,0 +1,10 @@
+entry/build/
+build/
+oh_modules/
+entry/oh_modules/
+.hvigor/
+.hvigor-cache/
+entry/.preview/
+local.properties
+*.hap
+entry/.cxx/

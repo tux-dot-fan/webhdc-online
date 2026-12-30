@@ -1,0 +1,12 @@
+{
+  "name": "entry",
+  "version": "1.0.0",
+  "description": "WebHDC Cast entry module",
+  "main": "",
+  "author": "",
+  "license": "MIT",
+  "modelVersion": "5.0.0",
+  "dependencies": {
+    "libcast.so": "file:./src/main/cpp/types/libcast"
+  }
+}

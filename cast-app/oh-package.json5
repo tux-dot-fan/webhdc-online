@@ -1,0 +1,10 @@
+{
+  "name": "webhdc-cast",
+  "version": "1.0.0",
+  "description": "WebHDC Cast — screen capture + H.264 stream for webhdc.com",
+  "main": "",
+  "author": "",
+  "license": "MIT",
+  "modelVersion": "5.0.0",
+  "dependencies": {}
+}

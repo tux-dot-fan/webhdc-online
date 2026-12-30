@@ -1,0 +1,12 @@
+{
+  "name": "webhdc-cast",
+  "version": "1.0.0",
+  "description": "WebHDC Cast HarmonyOS app",
+  "main": "",
+  "dependencies": {},
+  "devDependencies": {},
+  "ohos": {
+    "org": "huawei",
+    "repoType": "github"
+  }
+}

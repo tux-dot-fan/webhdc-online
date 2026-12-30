@@ -11,6 +11,7 @@ import {
 import { formatBytes, formatError, shellQuote as shq } from './util';
 import { initPanels, toggleDevicePop } from './panels';
 import { initSysMon, setSysMonTabActive } from './sysmon';
+import { initMirror, setMirrorTabActive } from './mirror';
 
 // ---------- 基础 UI 工具 ----------
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -753,8 +754,8 @@ async function downloadFile(remotePath: string, name: string) {
   }
 }
 
-// ---------- Tabs + hash 路由（#/terminal #/files #/transfer #/sysmon #/screenshot #/apps #/devtools） ----------
-const TAB_IDS = ['terminal', 'files', 'transfer', 'sysmon', 'screenshot', 'apps', 'devtools'] as const;
+// ---------- Tabs + hash 路由（#/terminal #/files #/transfer #/sysmon #/mirror #/screenshot #/apps #/devtools） ----------
+const TAB_IDS = ['terminal', 'files', 'transfer', 'sysmon', 'mirror', 'screenshot', 'apps', 'devtools'] as const;
 type TabId = (typeof TAB_IDS)[number];
 
 function resolveHash(): TabId {
@@ -773,6 +774,7 @@ function showTab(id: TabId, updateHash: boolean) {
     try { history.replaceState(null, '', `#/${id}`); } catch { /* ignore */ }
   }
   setSysMonTabActive(id === 'sysmon');
+  setMirrorTabActive(id === 'mirror');
   try { fitAddon.fit(); } catch { /* ignore */ }
   if (id === 'terminal') {
     if (termMode === 'exec') execInput.focus(); else term.focus();
@@ -926,6 +928,7 @@ document.addEventListener('click', (ev) => {
 // 面板（传输 / 截图 / 应用 / WebView 调试）
 initPanels();
 initSysMon();
+initMirror();
 
 // 连接状态变化时同步顶栏状态胶囊（面板触发的状态变化也保持一致）
 onConnectionChange((connected) => {

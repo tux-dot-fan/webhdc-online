@@ -10,7 +10,7 @@
 - 也可下载单文件 HTML 直接打开：`dist/webhdc.html`（自行 `npm run build:single` 生成）
 - 功能对齐了上游 demo（`yearsyan/webhdc` 的 `apps/demo`）并做了增强
 
-## 功能（左侧功能导航 7 项 + 右侧内容区，底部可收起日志抽屉；hash 路由 `#/terminal #/files #/transfer #/sysmon #/screenshot #/apps #/devtools`，快捷键 Alt+1..7）
+## 功能（左侧功能导航 8 项 + 右侧内容区，底部可收起日志抽屉；hash 路由 `#/terminal #/files #/transfer #/sysmon #/mirror #/screenshot #/apps #/devtools`，快捷键 Alt+1..8）
 
 **界面**
 - 明暗双主题：顶栏太阳/月亮按钮切换（默认跟随系统 prefers-color-scheme），浅色参考 Tango（app.tangoapp.dev）的近白底 + 白色卡片 + 蓝紫强调色；终端配色随主题在 GitHub Dark / GitHub Light 间自动切换（手动选过终端配色后不再覆盖）
@@ -41,6 +41,14 @@
 - 电源：电量/状态/电流/电压/电池温度/功率（`/sys/class/power_supply`，功率优先取 `power_now`，否则 `|电流×电压|`）
 - GPU / NPU / 调频：`/sys/class/devfreq/*` 的当前/最高频率与 load，附加探测 `/sys/kernel/debug/gpu_utilization` 等；HarmonyOS 上这些节点通常仅 root 可读，读不到会显示说明
 - 「暂停」「诊断数据源」按钮；只在监视器页可见时轮询，切走/隐藏标签页/断开自动停采
+
+**投屏**（`#/mirror`）
+- 设备端组件 `cast-app/`（独立 HarmonyOS 工程，包名 `com.webhdc.cast`，`libcast.so` NAPI）：`AVScreenCapture`（surface 模式）→ `OH_VideoEncoder` H.264（CBR 6 Mbps / 30 fps / 2s 关键帧）→ unix abstract socket `webhdc_cast`
+- 协议：20 字节头（`WHDC` + ver + codec + width + height + rotation）；帧包 `[be32 payloadLen][u8 flags][be64 ptsUs][Annex-B ES]`，flags bit0=SPS/PPS、bit1=关键帧
+- 浏览器：`aa start -b com.webhdc.cast -a EntryAbility` → `forward('localabstract:webhdc_cast')` → 解析 SPS 构造 `avc1.PPCCLL` → WebCodecs `VideoDecoder`（`annexb`）解码到 canvas；未安装组件时自动下载 `./webhdc-cast.hap` → `sendFile` → `bm install -p`
+- 触控：点击/拖动 → `uitest uiInput click|swipe`，返回/Home → `uitest uiInput keyEvent`；状态条显示 fps / 分辨率 / 码率 / 帧数
+- 限制与前提：手机每次开始投屏会弹系统录屏授权（点「允许」）；HAP 是 jarsigner 自签名调试包，正式 HarmonyOS 设备可能拒绝安装（被拒时需用 DevEco 自动签名 / AGC 调试证书重打）；分辨率固定为短边 720，暂不处理横竖屏旋转
+- 构建：`cd cast-app && ./build.sh`（构建 + 签名并把 HAP 同步到 `docs/` 与 `public/`，浏览器自动安装用的就是它）
 
 **截图**（`#/screenshot`）
 - `snapshot_display` 截屏 → 拉回浏览器预览 → 下载；自动清理设备临时文件

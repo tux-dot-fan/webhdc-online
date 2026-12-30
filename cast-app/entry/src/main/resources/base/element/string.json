@@ -1,0 +1,20 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "WebHDC 投屏组件 — 屏幕采集 + H.264 推流"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "WebHDC 投屏主入口"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "WebHDC 投屏"
+    },
+    {
+      "name": "app_name",
+      "value": "WebHDC 投屏"
+    }
+  ]
+}
