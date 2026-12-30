@@ -338,6 +338,21 @@ async function agentCreditsGet(request: Request, env: AuthEnv, url: URL): Promis
   return json({ credits: Math.max(0, Math.floor(credits)) });
 }
 
+/** 公开的积分/价格信息（个人页展示「¥9.9 = 100 积分」用，不含任何密钥） */
+async function agentPricing(env: AuthEnv): Promise<Response> {
+  const cfg = await readConfig(env);
+  const stripeReady = Boolean(cfg.stripeSecretKey && (cfg.stripePriceId || cfg.stripeAmount > 0));
+  return json({
+    freeCredits: cfg.freeCredits,
+    creditsPerPurchase: cfg.creditsPerPurchase,
+    amount: cfg.stripeAmount,
+    currency: cfg.stripeCurrency,
+    fixedPrice: Boolean(cfg.stripePriceId),
+    stripeReady,
+    externalReady: Boolean(cfg.checkoutUrl),
+  });
+}
+
 async function agentChat(request: Request, env: AuthEnv): Promise<Response> {
   if (!env.AGENT_KV) {
     return json({ error: { code: 'NOT_CONFIGURED', message: 'Hosted Agent KV namespace is not bound.' } }, 503);
@@ -417,7 +432,8 @@ async function agentCheckout(request: Request, env: AuthEnv): Promise<Response> 
   if (!clientId) return json({ error: { code: 'NO_CLIENT', message: 'Missing clientId.' } }, 400);
   const cfg = await readConfig(env);
 
-  if (cfg.stripeSecretKey && cfg.stripePriceId) {
+  const dynamicPricing = cfg.stripeAmount > 0;
+  if (cfg.stripeSecretKey && (cfg.stripePriceId || dynamicPricing)) {
     const origin = new URL(request.url).origin;
     const localeMap: Record<string, string> = {
       en: 'en',
@@ -431,15 +447,27 @@ async function agentCheckout(request: Request, env: AuthEnv): Promise<Response> 
     };
     const requested = typeof body.locale === 'string' ? body.locale : '';
     const stripeLocale = localeMap[requested] ?? 'auto';
+    const currency = /^[a-z]{3}$/u.test(cfg.stripeCurrency.trim().toLowerCase()) ? cfg.stripeCurrency.trim().toLowerCase() : 'cny';
+    const credits = Math.max(1, Math.floor(cfg.creditsPerPurchase) || 100);
     const buildParams = (adaptivePricing: boolean): URLSearchParams => {
       const params = new URLSearchParams();
       params.set('mode', 'payment');
-      params.set('success_url', `${origin}/?agentCredits=success`);
-      params.set('cancel_url', `${origin}/`);
-      params.set('line_items[0][price]', cfg.stripePriceId);
+      params.set('success_url', `${origin}/account?agentCredits=success`);
+      params.set('cancel_url', `${origin}/account`);
+      if (cfg.stripePriceId) {
+        // 兼容固定 Price（若后台填了 Price ID 则优先使用）
+        params.set('line_items[0][price]', cfg.stripePriceId);
+      } else {
+        // 动态价格：每单即时生成 price_data，无需在 Stripe 预建 Price
+        params.set('line_items[0][price_data][currency]', currency);
+        params.set('line_items[0][price_data][unit_amount]', String(Math.max(1, Math.round(cfg.stripeAmount * 100))));
+        params.set('line_items[0][price_data][product_data][name]', `WebHDC AI Credits × ${credits}`);
+        params.set('line_items[0][price_data][product_data][description]', `${credits} credits for WebHDC hosted AI assistant`);
+      }
       params.set('line_items[0][quantity]', '1');
       params.set('client_reference_id', clientId);
       params.set('metadata[clientId]', clientId);
+      params.set('metadata[credits]', String(credits));
       params.set('locale', stripeLocale);
       // 让 Stripe 按客户所在地展示本地货币与本地支付方式
       if (adaptivePricing) params.set('adaptive_pricing[enabled]', 'true');
@@ -471,12 +499,12 @@ async function agentCheckout(request: Request, env: AuthEnv): Promise<Response> 
     return json({ url, provider: 'stripe' });
   }
 
-  if (cfg.stripeSecretKey && !cfg.stripePriceId) {
+  if (cfg.stripeSecretKey && !cfg.stripePriceId && cfg.stripeAmount <= 0) {
     return json(
       {
         error: {
           code: 'NOT_CONFIGURED',
-          message: '充值暂未开放：已配置 Stripe Secret Key，但缺少 Stripe Price ID。请在 Stripe 创建一次性商品价格后，把 price_... 填到 /admin → 支付。',
+          message: '充值暂未开放：请在 /admin → 支付 填写每份价格（或 Stripe Price ID）。',
         },
       },
       NOT_CONFIGURED,
@@ -542,7 +570,8 @@ async function agentWebhook(request: Request, env: AuthEnv): Promise<Response> {
     const metadata = (session.metadata ?? {}) as Record<string, unknown>;
     const clientId = String(metadata.clientId ?? session.client_reference_id ?? '');
     if (clientId) {
-      const add = cfg.creditsPerPurchase;
+      const metaCredits = Number(metadata.credits);
+      const add = Number.isFinite(metaCredits) && metaCredits > 0 ? Math.floor(metaCredits) : cfg.creditsPerPurchase;
       const key = `credits:${clientId}`;
       const currentRaw = await env.AGENT_KV.get(key);
       const current = Number.isFinite(Number(currentRaw)) ? Math.max(0, Number(currentRaw)) : 0;
@@ -577,6 +606,7 @@ export async function handleApi(request: Request, rawEnv: unknown, url: URL): Pr
     if (path === '/api/admin/topup' && method === 'POST') return await adminTopup(request, env);
 
     if (path === '/api/agent/credits' && method === 'GET') return await agentCreditsGet(request, env, url);
+    if (path === '/api/agent/pricing' && method === 'GET') return await agentPricing(env);
     if ((path === '/api/agent' || path === '/api/agent/') && method === 'POST') return await agentChat(request, env);
     if (path === '/api/agent/checkout' && method === 'POST') return await agentCheckout(request, env);
     if (path === '/api/agent/webhook' && method === 'POST') return await agentWebhook(request, env);

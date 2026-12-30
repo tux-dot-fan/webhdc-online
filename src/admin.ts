@@ -12,6 +12,8 @@ interface AdminConfig {
   creditsPerPurchase: number;
   stripeSecretKey: string;
   stripePriceId: string;
+  stripeAmount: number;
+  stripeCurrency: string;
   stripeWebhookSecret: string;
   checkoutUrl: string;
   googleClientId: string;
@@ -42,7 +44,7 @@ const SECTION_FIELDS: Record<Exclude<Section, 'users' | 'topup'>, string[]> = {
   model: ['upstreamUrl', 'upstreamApiKey', 'model'],
   google: ['googleClientId'],
   credits: ['freeCredits', 'creditsPerPurchase'],
-  payments: ['stripeSecretKey', 'stripePriceId', 'stripeWebhookSecret', 'checkoutUrl'],
+  payments: ['stripeSecretKey', 'stripePriceId', 'stripeAmount', 'stripeCurrency', 'stripeWebhookSecret', 'checkoutUrl'],
 };
 
 const FIELD_IDS: Record<string, string> = {
@@ -54,6 +56,8 @@ const FIELD_IDS: Record<string, string> = {
   creditsPerPurchase: 'cfgCreditsPerPurchase',
   stripeSecretKey: 'cfgStripeSecretKey',
   stripePriceId: 'cfgStripePriceId',
+  stripeAmount: 'cfgStripeAmount',
+  stripeCurrency: 'cfgStripeCurrency',
   stripeWebhookSecret: 'cfgStripeWebhookSecret',
   checkoutUrl: 'cfgCheckoutUrl',
 };
@@ -133,12 +137,13 @@ function fillConfig(cfg: AdminConfig): void {
   const payStatus = document.getElementById('payStatus');
   if (payStatus) {
     const item = (ok: boolean, label: string): string => `${ok ? '✅' : '❌'} ${label}`;
+    const priceOk = Boolean(cfg.stripePriceId) || cfg.stripeAmount > 0;
     const inv = item(Boolean(cfg.stripeSecretKey), 'Stripe Secret Key') + ' · '
-      + item(Boolean(cfg.stripePriceId), 'Stripe Price ID') + ' · '
+      + item(priceOk, cfg.stripePriceId ? 'Stripe Price ID（固定价格）' : `动态价格 ${cfg.stripeAmount || 0} ${(cfg.stripeCurrency || 'cny').toUpperCase()} / ${cfg.creditsPerPurchase} 积分`) + ' · '
       + item(Boolean(cfg.stripeWebhookSecret), 'Webhook Signing Secret') + ' · '
       + item(Boolean(cfg.checkoutUrl), '外部支付链接（可选）');
-    const ready = Boolean(cfg.stripeSecretKey && cfg.stripePriceId) || Boolean(cfg.checkoutUrl);
-    payStatus.textContent = `当前配置：${inv} ｜ 充值${ready ? '可用' : '不可用（需要 Secret Key + Price ID，或外部支付链接）'}`;
+    const ready = Boolean(cfg.stripeSecretKey && priceOk) || Boolean(cfg.checkoutUrl);
+    payStatus.textContent = `当前配置：${inv} ｜ 充值${ready ? '可用' : '不可用（需要 Secret Key + 价格，或外部支付链接）'}`;
   }
 }
 
@@ -171,7 +176,7 @@ async function saveSection(sec: Exclude<Section, 'users' | 'topup'>, button: HTM
   for (const key of SECTION_FIELDS[sec]) {
     const node = document.getElementById(FIELD_IDS[key]) as HTMLInputElement | null;
     if (!node) continue;
-    if (key === 'freeCredits' || key === 'creditsPerPurchase') {
+    if (key === 'freeCredits' || key === 'creditsPerPurchase' || key === 'stripeAmount') {
       body[key] = Number(node.value);
     } else {
       body[key] = node.value.trim();

@@ -40,6 +40,9 @@
     .brand small { font-weight: 500; font-size: 11.5px; color: var(--fg-faint); margin-left: 4px; }
     .head-links { display: flex; align-items: center; gap: 14px; font-size: 13px; }
     .head-links a { color: var(--fg-dim); }
+    .lang-sel { height: 30px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--line);
+      background: var(--panel-2); color: var(--fg-dim); font: 12.5px/1 inherit; cursor: pointer; }
+    .lang-sel:hover { border-color: var(--accent); }
     .wrap { max-width: 520px; margin: 0 auto; padding: 28px 18px 48px; }
     .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 20px; box-shadow: var(--shadow); }
     .card[hidden], .loading[hidden], .empty[hidden] { display: none; }
@@ -94,18 +97,21 @@
   <header>
     <a class="brand" href="/">
       <svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b9bff"/><stop offset="1" stop-color="#7a5cff"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#bg)"/><path d="M51 32 41.5 48.5H22.5L13 32l9.5-16.5h19Z" fill="none" stroke="#fff" stroke-width="4.5" stroke-linejoin="round"/></svg>
-      WebHDC <small>个人中心</small>
+      WebHDC <small id="brandSub">个人中心</small>
     </a>
-    <div class="head-links"><a href="/">← 返回 WebHDC</a></div>
+    <div class="head-links">
+      <select id="langSel" class="lang-sel" aria-label="Language"></select>
+      <a id="backLink" href="/">← 返回 WebHDC</a>
+    </div>
   </header>
 
   <div class="wrap">
     <div class="loading" id="loading">加载中…</div>
 
     <div class="card empty" id="notLogged" hidden>
-      <h1>尚未登录</h1>
-      <p>登录后可以查看剩余 AI 积分、充值购买积分，并管理你的账号。</p>
-      <a class="btn primary" href="/?login=1&amp;next=/account">去登录 / 注册</a>
+      <h1 id="notLoggedTitle">尚未登录</h1>
+      <p id="notLoggedDesc">登录后可以查看剩余 AI 积分、充值购买积分，并管理你的账号。</p>
+      <a id="goLogin" class="btn primary" href="/?login=1&amp;next=/account">去登录 / 注册</a>
     </div>
 
     <div class="card" id="profile" hidden>
@@ -120,11 +126,11 @@
 
       <div class="credits">
         <div class="credits-top">
-          <span class="credits-label">云端 AI 剩余积分</span>
+          <span class="credits-label" id="creditsLabel">云端 AI 剩余积分</span>
           <button class="link-btn" id="refresh" type="button" title="刷新剩余积分">刷新</button>
         </div>
-        <div class="credits-num"><b id="credits">—</b><span>积分</span></div>
-        <div class="credits-note">每次向「WebHDC 云端」提问消耗 1 积分；一次提问中模型调用工具后的后续轮不重复扣费。</div>
+        <div class="credits-num"><b id="credits">—</b><span id="creditsUnit">积分</span></div>
+        <div class="credits-note" id="creditsNote">每次向「WebHDC 云端」提问消耗 1 积分；一次提问中模型调用工具后的后续轮不重复扣费。</div>
         <div class="credits-actions">
           <button class="btn primary" id="buy" type="button">充值 / 购买积分</button>
         </div>
@@ -132,7 +138,7 @@
       </div>
 
       <div class="foot">
-        <p>积分与当前浏览器绑定（浏览器本地 clientId）：清除站点数据、换浏览器或换设备后，积分不会自动跟随账号迁移。</p>
+        <p id="footNote">积分与当前浏览器绑定（浏览器本地 clientId）：清除站点数据、换浏览器或换设备后，积分不会自动跟随账号迁移。</p>
         <button class="btn ghost" id="logout" type="button">退出登录</button>
       </div>
     </div>

@@ -184,8 +184,28 @@
             <input id="cfgStripeSecretKey" type="password" spellcheck="false" autocomplete="off" placeholder="sk_live_..." />
           </label>
           <div class="row2">
-            <label class="field"><span>Stripe Price ID</span>
-              <input id="cfgStripePriceId" spellcheck="false" placeholder="price_..." />
+            <label class="field"><span>每份价格（动态价格，如 9.9）</span>
+              <input id="cfgStripeAmount" type="number" min="0" step="0.01" placeholder="9.9" />
+              <small>每次下单即时生成价格（Stripe price_data），无需预建 Product/Price。每次购买到账积分 = 上面「积分规则」里的每次购买积分。</small>
+            </label>
+            <label class="field"><span>币种</span>
+              <select id="cfgStripeCurrency">
+                <option value="cny">CNY（人民币 ¥）</option>
+                <option value="usd">USD（美元 $）</option>
+                <option value="hkd">HKD（港币 HK$）</option>
+                <option value="eur">EUR（欧元 €）</option>
+                <option value="gbp">GBP（英镑 £）</option>
+                <option value="jpy">JPY（日元 ¥）</option>
+                <option value="sgd">SGD（新加坡元 S$）</option>
+                <option value="twd">TWD（新台币 NT$）</option>
+                <option value="krw">KRW（韩元 ₩）</option>
+              </select>
+              <small>开启 Adaptive Pricing 后 Stripe 会按买家所在地展示本地货币与支付方式；币种设为 0 价格可临时关闭动态价格。</small>
+            </label>
+          </div>
+          <div class="row2">
+            <label class="field"><span>Stripe Price ID（可选，填了则优先于动态价格）</span>
+              <input id="cfgStripePriceId" spellcheck="false" placeholder="price_...（留空即用动态价格）" />
             </label>
             <label class="field"><span>Stripe Webhook Signing Secret</span>
               <input id="cfgStripeWebhookSecret" type="password" spellcheck="false" autocomplete="off" placeholder="whsec_..." />

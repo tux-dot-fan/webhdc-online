@@ -54,12 +54,12 @@ export interface CheckoutResult {
   error?: string;
 }
 
-export async function startCheckout(): Promise<CheckoutResult> {
+export async function startCheckout(locale = 'zh-CN'): Promise<CheckoutResult> {
   try {
     const res = await fetch('/api/agent/checkout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ clientId: getClientId(), locale: 'zh-CN' }),
+      body: JSON.stringify({ clientId: getClientId(), locale }),
     });
     const data = (await res.json().catch(() => ({}))) as { url?: string; error?: { message?: string } | string };
     if (!res.ok || !data.url) {
@@ -75,4 +75,44 @@ export async function startCheckout(): Promise<CheckoutResult> {
   } catch (e) {
     return { error: e instanceof Error ? e.message : '网络错误' };
   }
+}
+
+export interface Pricing {
+  freeCredits: number;
+  creditsPerPurchase: number;
+  amount: number;
+  currency: string;
+  fixedPrice: boolean;
+  stripeReady: boolean;
+  externalReady: boolean;
+}
+
+export async function fetchPricing(): Promise<Pricing | null> {
+  try {
+    const res = await fetch('/api/agent/pricing');
+    if (!res.ok) return null;
+    const data = (await res.json()) as Partial<Pricing>;
+    if (typeof data.creditsPerPurchase !== 'number' || typeof data.amount !== 'number') return null;
+    return {
+      freeCredits: Number(data.freeCredits) || 0,
+      creditsPerPurchase: data.creditsPerPurchase,
+      amount: data.amount,
+      currency: String(data.currency || 'cny'),
+      fixedPrice: Boolean(data.fixedPrice),
+      stripeReady: Boolean(data.stripeReady),
+      externalReady: Boolean(data.externalReady),
+    };
+  } catch {
+    return null;
+  }
+}
+
+const CURRENCY_SYMBOL: Record<string, string> = { cny: '¥', usd: '$', hkd: 'HK$', eur: '€', gbp: '£', jpy: '¥', sgd: 'S$', twd: 'NT$', krw: '₩' };
+
+/** 主币种单位金额 → 展示字符串（¥9.90 / $1.99；JPY/KRW 不显示小数） */
+export function formatMoney(amount: number, currency: string): string {
+  const cur = currency.toLowerCase();
+  const symbol = CURRENCY_SYMBOL[cur] ?? `${cur.toUpperCase()} `;
+  const zeroDecimal = cur === 'jpy' || cur === 'krw';
+  return `${symbol}${zeroDecimal ? Math.round(amount) : amount.toFixed(2)}`;
 }

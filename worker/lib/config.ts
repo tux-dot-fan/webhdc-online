@@ -9,6 +9,9 @@ export interface AdminConfig {
   creditsPerPurchase: number;
   stripeSecretKey: string;
   stripePriceId: string;
+  stripeCurrency: string;
+  /** 动态价格：每份价格（主币种单位，如 9.9 表示 ¥9.90），0 表示不启用动态价格 */
+  stripeAmount: number;
   stripeWebhookSecret: string;
   checkoutUrl: string;
   googleClientId: string;
@@ -20,6 +23,7 @@ export const ADMIN_STRING_KEYS = [
   'model',
   'stripeSecretKey',
   'stripePriceId',
+  'stripeCurrency',
   'stripeWebhookSecret',
   'checkoutUrl',
   'googleClientId',
@@ -27,9 +31,17 @@ export const ADMIN_STRING_KEYS = [
 
 export const ADMIN_NUMBER_KEYS = ['freeCredits', 'creditsPerPurchase'] as const;
 
+/** 允许小数的数字字段（保留两位小数） */
+export const ADMIN_FLOAT_KEYS = ['stripeAmount'] as const;
+
 function intOr(value: unknown, fallback: number): number {
   const n = Number.parseInt(String(value ?? ''), 10);
   return Number.isFinite(n) ? Math.max(0, n) : fallback;
+}
+
+function floatOr(value: unknown, fallback: number): number {
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.max(0, Math.round(n * 100) / 100) : fallback;
 }
 
 export function defaultConfig(env: AuthEnv): AdminConfig {
@@ -41,6 +53,8 @@ export function defaultConfig(env: AuthEnv): AdminConfig {
     creditsPerPurchase: intOr(env.AGENT_CREDITS_PER_PURCHASE, 100),
     stripeSecretKey: String(env.STRIPE_SECRET_KEY ?? ''),
     stripePriceId: String(env.STRIPE_PRICE_ID ?? ''),
+    stripeCurrency: String(env.STRIPE_CURRENCY ?? 'cny'),
+    stripeAmount: floatOr(env.STRIPE_AMOUNT, 9.9),
     stripeWebhookSecret: String(env.STRIPE_WEBHOOK_SECRET ?? ''),
     checkoutUrl: '',
     googleClientId: String(env.GOOGLE_CLIENT_ID ?? ''),
@@ -60,6 +74,9 @@ export async function readConfig(env: AuthEnv): Promise<AdminConfig> {
         for (const key of ADMIN_NUMBER_KEYS) {
           if (typeof stored[key] === 'number' && Number.isFinite(stored[key])) cfg[key] = stored[key];
         }
+        for (const key of ADMIN_FLOAT_KEYS) {
+          if (typeof stored[key] === 'number' && Number.isFinite(stored[key])) cfg[key] = Math.max(0, Math.round(stored[key] * 100) / 100);
+        }
       }
     } catch {
       // 损坏的配置回退到 env 默认值
@@ -78,6 +95,12 @@ export async function patchConfig(env: AuthEnv, body: Record<string, unknown>): 
     if (key in body) {
       const n = Number(body[key]);
       if (Number.isFinite(n)) cfg[key] = Math.max(0, Math.floor(n));
+    }
+  }
+  for (const key of ADMIN_FLOAT_KEYS) {
+    if (key in body) {
+      const n = Number(body[key]);
+      if (Number.isFinite(n)) cfg[key] = Math.max(0, Math.round(n * 100) / 100);
     }
   }
   await env.AGENT_KV!.put('admin:config', JSON.stringify(cfg));
