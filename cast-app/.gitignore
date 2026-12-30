@@ -8,3 +8,11 @@ entry/.preview/
 local.properties
 *.hap
 entry/.cxx/
+
+# 签名材料（AGC 证书/Profile/正式密钥）绝不入库，放本地 signing/ 目录
+signing/
+*.p12
+*.cer
+*.p7b
+*.csr
+*.keystore
