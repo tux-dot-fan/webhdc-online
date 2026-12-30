@@ -22,6 +22,12 @@
 - 11 套配色方案（GitHub Dark / GitHub Light / Dracula / One Dark / Solarized Dark & Light / Nord / Gruvbox Dark / Monokai / Tokyo Night / Catppuccin Mocha），记在 localStorage
 - 连接后自动向设备 shell 注入 `TERM=xterm-256color COLORTERM=truecolor`，让 `ls`/`grep`/`vi`/`top` 出颜色；支持 256 色 / truecolor
 
+**AI 助手**（终端工具栏「AI 助手」按钮 → 弹窗）
+- 支持两类接口、填 Key 即用：**OpenAI 兼容**（`/chat/completions`）与 **Anthropic 兼容**（`/messages`，带 `anthropic-dangerous-direct-browser-access`）；内置预设：OpenAI / Anthropic / DeepSeek / Moonshot / 智谱 / 通义千问 / SiliconFlow / OpenRouter / Ollama 本地 / 自定义
+- 流式输出（SSE）、极简 Markdown（代码块/行内代码/粗体）；配置保存在 localStorage（`webhdc.ai.v1`），浏览器直连 Base URL（需接口允许 CORS）；报错信息里的 API Key 自动脱敏
+- 勾选项：**连续会话**（多轮上下文，关闭则每次单轮）、**允许执行设备命令**（工具 `device_exec` → `client.exec`，最多 6 轮工具循环）、**回传工具执行结果**（关闭时只执行不把输出交给模型，本轮结束）
+- 工具调用在对话里以可折叠卡片显示命令与输出；运行中可点「停止」中断（AbortController）；切到工具时会自动清掉空气泡、错误提示与红色状态
+
 **文件**（`#/files`）
 - 面包屑导航 + 上级/刷新；点文件夹整行即进入，文件单击选中、双击下载
 - 名称/大小/修改时间/权限四列可排序（文件夹恒在前）；目录内即时筛选

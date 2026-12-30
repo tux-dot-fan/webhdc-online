@@ -12,6 +12,7 @@ import { formatBytes, formatError, shellQuote as shq } from './util';
 import { initPanels, toggleDevicePop } from './panels';
 import { initSysMon, setSysMonTabActive } from './sysmon';
 import { initMirror, setMirrorTabActive } from './mirror';
+import { initAi } from './ai';
 
 // ---------- 基础 UI 工具 ----------
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -929,6 +930,7 @@ document.addEventListener('click', (ev) => {
 initPanels();
 initSysMon();
 initMirror();
+initAi();
 
 // 连接状态变化时同步顶栏状态胶囊（面板触发的状态变化也保持一致）
 onConnectionChange((connected) => {
