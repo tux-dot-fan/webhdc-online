@@ -17,7 +17,7 @@ writeFileSync('dist/webhdc.html', html);
 mkdirSync('docs', { recursive: true });
 writeFileSync('docs/index.html', html);
 // 纯静态资源（SEO 相关）：public/ → docs/，GitHub Pages 与 Cloudflare Worker 共用
-for (const f of ['guide.html', 'robots.txt', 'sitemap.xml', 'og.png', 'ab0402b0414cfe88e7d746a5f7f064eb.txt']) {
+for (const f of ['guide.html', 'privacy.html', 'robots.txt', 'sitemap.xml', 'og.png', 'ab0402b0414cfe88e7d746a5f7f064eb.txt']) {
   if (existsSync('public/' + f)) {
     copyFileSync('public/' + f, 'docs/' + f);
     console.log(`docs/${f} 已同步`);

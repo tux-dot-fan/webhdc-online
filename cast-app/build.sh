@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
-# Build + sign the WebHDC Cast HAP (HarmonyOS CLI, no DevEco Studio).
+# Build + sign the WebHDC Cast package (HarmonyOS CLI, no DevEco Studio).
 #   ./build.sh            # assembleHap + jarsigner（自签调试）+ 同步 hap 到 ../docs 与 ../public
-#   ./build.sh unsigned   # 只构建，不签名
-#   ./build.sh agc        # assembleHap + hap-sign-tool（AGC 证书/Profile，材料放 signing/）
+#   ./build.sh unsigned   # 只构建 HAP，不签名
+#   ./build.sh agc        # assembleHap + hap-sign-tool（AGC 调试证书/Profile，材料放 signing/app.*）
+#   ./build.sh app        # assembleApp（release .app，未签名；用于检查上架包结构）
+#   ./build.sh release    # assembleApp + 发布证书签名 → build/outputs/default/cast-app-default-signed.app（上架用）
+#                         # 材料：signing/release.p12 .cer .p7b；口令：REL_STORE_PASS / REL_KEY_PASS / REL_ALIAS
 #   ./build.sh clean
 set -euo pipefail
 
@@ -16,9 +19,10 @@ KEY_ALIAS="webhdc-cast"
 KEY_PASS="openharmony-openharmony-oh-12345678"
 HAP_SIGN_TOOL="$SDK_DIR/toolchains/lib/hap-sign-tool.jar"
 
-# AGC 签名材料目录（已在 .gitignore 里，绝不入库）
-# 约定文件名：signing/app.p12  signing/app.cer  signing/app.p7b
-# 密码来源（按优先级）：环境变量 SIGN_STORE_PASS/SIGN_KEY_PASS，或 signing/passwords.env
+# 签名材料目录（已在 .gitignore 里，绝不入库）
+#   signing/app.p12  signing/app.cer  signing/app.p7b        —— AGC 调试证书/Profile（./build.sh agc）
+#   signing/release.p12 .cer .p7b                            —— AGC 发布证书/Profile（./build.sh release，上架用）
+# 口令来源（按优先级）：环境变量，或 signing/passwords.env
 SIGN_DIR="$PROJECT_DIR/signing"
 
 
@@ -48,7 +52,7 @@ ensure_keystore() {
 ACTION=${1:-build}
 case "$ACTION" in
   clean)
-    rm -rf "$PROJECT_DIR/entry/build" "$PROJECT_DIR/build" "$PROJECT_DIR/oh_modules" "$PROJECT_DIR/entry/oh_modules" "$PROJECT_DIR/.hvigor-cache"
+    rm -rf "$PROJECT_DIR/entry/build" "$PROJECT_DIR/build" "$PROJECT_DIR/oh_modules" "$PROJECT_DIR/entry/oh_modules" "$PROJECT_DIR/.hvigor-cache" "$PROJECT_DIR/.signing-work"
     log "cleaned"
     exit 0
     ;;
@@ -65,6 +69,64 @@ if [[ ! -e "$PROJECT_DIR/node_modules/@ohos/hvigor" ]]; then
 fi
 
 cd "$PROJECT_DIR"
+
+# ---------- 应用市场发布包（.app） ----------
+if [[ "$ACTION" == "app" || "$ACTION" == "release" ]]; then
+  if [[ -f "$SIGN_DIR/passwords.env" ]]; then
+    # shellcheck disable=SC1091
+    source "$SIGN_DIR/passwords.env"
+  fi
+
+  if [[ "$ACTION" == "release" ]]; then
+    STORE="$SIGN_DIR/release.p12"
+    CERT="$SIGN_DIR/release.cer"
+    PROFILE="$SIGN_DIR/release.p7b"
+    [[ -f "$STORE" ]] || die "缺少 $STORE（AGC 发布证书密钥库 .p12，放本地 signing/，不入库）"
+    [[ -f "$CERT" ]] || die "缺少 $CERT（AGC 发布证书 .cer）"
+    [[ -f "$PROFILE" ]] || die "缺少 $PROFILE（AGC 发布 Profile .p7b）"
+    : "${REL_ALIAS:=webhdc-cast}"
+    : "${REL_STORE_PASS:?需要 REL_STORE_PASS（发布证书密钥库口令，环境变量或 signing/passwords.env）}"
+    : "${REL_KEY_PASS:=$REL_STORE_PASS}"
+
+    WORK="$PROJECT_DIR/.signing-work"
+    rm -rf "$WORK"
+    mkdir -p "$WORK"
+    BP_ORIG="$WORK/build-profile.json5.orig"
+    cp "$PROJECT_DIR/build-profile.json5" "$BP_ORIG"
+    cleanup() {
+      cp -f "$BP_ORIG" "$PROJECT_DIR/build-profile.json5" 2>/dev/null || true
+      rm -rf "$WORK"
+    }
+    trap cleanup EXIT
+
+    log "生成 hvigor 加密签名材料（signing/release.* → $WORK）"
+    node "$PROJECT_DIR/scripts/sign-material.mjs" \
+      --workdir "$WORK" --store "$STORE" --cert "$CERT" --profile "$PROFILE" \
+      --store-pass "$REL_STORE_PASS" --key-pass "$REL_KEY_PASS" > "$WORK/sign-material.json"
+    node "$PROJECT_DIR/scripts/inject-signing.mjs" "$WORK/sign-material.json" "$PROJECT_DIR/build-profile.json5" "$REL_ALIAS"
+  fi
+
+  log "assembleApp --mode project -p product=default -p buildMode=release"
+  "$HVIGOR_BIN" assembleApp --mode project -p product=default -p buildMode=release
+
+  if [[ "$ACTION" == "release" ]]; then
+    OUT_APP="$PROJECT_DIR/build/outputs/default/cast-app-default-signed.app"
+    [[ -f "$OUT_APP" ]] || die "签名失败：未产出 $OUT_APP"
+    mkdir -p "$PROJECT_DIR/dist"
+    cp "$OUT_APP" "$PROJECT_DIR/dist/webhdc-cast-release.app"
+    cleanup
+    trap - EXIT
+    log "✅ signed .app（上架用）: $OUT_APP ($(stat -c%s "$OUT_APP") bytes)"
+    log "已复制到 dist/webhdc-cast-release.app"
+  else
+    OUT_APP="$PROJECT_DIR/build/outputs/default/cast-app-default-unsigned.app"
+    [[ -f "$OUT_APP" ]] || die "未产出 $OUT_APP"
+    log "✅ unsigned .app: $OUT_APP ($(stat -c%s "$OUT_APP") bytes)"
+  fi
+  exit 0
+fi
+
+# ---------- HAP（网页下载 / hdc 推送安装用） ----------
 log "assembleHap --mode module -p product=default"
 "$HVIGOR_BIN" assembleHap --mode module -p product=default
 HAP="$PROJECT_DIR/entry/build/default/outputs/default/entry-default-unsigned.hap"
@@ -78,13 +140,13 @@ fi
 SIGNED="$PROJECT_DIR/entry/build/default/outputs/default/entry-default-signed.hap"
 
 if [[ "$ACTION" == "agc" ]]; then
-  # ---------- AGC 签名（hap-sign-tool，正式调试/发布证书 + Profile） ----------
+  # ---------- AGC 调试签名（hap-sign-tool，调试证书 + Profile，可用 hdc install 到已登记 UDID 的设备） ----------
   STORE="$SIGN_DIR/app.p12"
   CERT="$SIGN_DIR/app.cer"
   PROFILE="$SIGN_DIR/app.p7b"
   [[ -f "$STORE" ]] || die "缺少 $STORE（AGC 密钥库，放本地 signing/，不入库）"
-  [[ -f "$CERT" ]] || die "缺少 $CERT（AGC 下载的调试/发布证书）"
-  [[ -f "$PROFILE" ]] || die "缺少 $PROFILE（AGC 下载的 Profile）"
+  [[ -f "$CERT" ]] || die "缺少 $CERT（AGC 下载的调试证书）"
+  [[ -f "$PROFILE" ]] || die "缺少 $PROFILE（AGC 下载的调试 Profile）"
   [[ -f "$HAP_SIGN_TOOL" ]] || die "找不到 hap-sign-tool.jar：$HAP_SIGN_TOOL"
   if [[ -f "$SIGN_DIR/passwords.env" ]]; then
     # shellcheck disable=SC1091

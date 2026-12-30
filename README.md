@@ -55,7 +55,7 @@
 - 浏览器：`aa start -b com.webhdc.cast -a EntryAbility` → `forward('localabstract:webhdc_cast')` → 解析 SPS 构造 `avc1.PPCCLL` → WebCodecs `VideoDecoder`（`annexb`）解码到 canvas；未安装组件时自动下载 `./webhdc-cast.hap` → `sendFile` → `bm install -p`
 - 触控：点击/拖动 → `uitest uiInput click|swipe`，返回/Home → `uitest uiInput keyEvent`；状态条显示 fps / 分辨率 / 码率 / 帧数
 - 限制与前提：手机每次开始投屏会弹系统录屏授权（点「允许」）；HAP 是 jarsigner 自签名调试包，正式 HarmonyOS 设备可能拒绝安装（被拒时需用 DevEco 自动签名 / AGC 调试证书重打）；分辨率固定为短边 720，暂不处理横竖屏旋转
-- 构建：`cd cast-app && ./build.sh`（构建 + jarsigner 自签并把 HAP 同步到 `docs/` 与 `public/`）；`./build.sh agc` 用 AGC 证书/Profile 走 `hap-sign-tool` 正规签名（材料放本地 `cast-app/signing/`，**不入库**，见 `cast-app/SIGNING.md`）
+- 构建：`cd cast-app && ./build.sh`（构建 + jarsigner 自签并把 HAP 同步到 `docs/` 与 `public/`）；`./build.sh agc` 用 AGC 调试证书/Profile 走 `hap-sign-tool` 签名（hdc 可装到已登记 UDID 的设备）；`./build.sh release` 用发布证书签出上架用 `.app`（材料放本地 `cast-app/signing/release.*`，**不入库**，见 `cast-app/SIGNING.md` 与上架说明 `cast-app/STORE.md`）
 
 **截图**（`#/screenshot`）
 - `snapshot_display` 截屏 → 拉回浏览器预览 → 下载；自动清理设备临时文件
@@ -110,7 +110,7 @@ npm run cf:deploy        # 部署（改完 docs/ 后重新跑一遍即可更新�
 2. 网页：点「选择设备」→ 选鸿蒙设备 → 手机弹窗点「允许」。
 3. 各标签页按需使用；WebView 调试需应用侧开启 `setWebContentsDebuggingEnabled(true)` 并保持页面运行。
 
-详细步骤、功能说明与 10 条常见问题见 **https://webhdc.com/guide**（应用侧栏底部「使用指南」也有入口）。
+详细步骤、功能说明与 10 条常见问题见 **https://webhdc.com/guide**（应用侧栏底部「使用指南」也有入口）；隐私政策见 **https://webhdc.com/privacy**（网站与「WebHDC 投屏」应用共用）。
 
 ## SEO
 
@@ -118,7 +118,8 @@ npm run cf:deploy        # 部署（改完 docs/ 后重新跑一遍即可更新�
 
 - `index.html` head：title / description / keywords、canonical（`https://webhdc.com/`）、hreflang、robots、Open Graph / Twitter Card（配图 `/og.png` 1200×630）、JSON-LD `WebSite` + `WebApplication`（含 featureList、offers）
 - `public/guide.html` → 线上 `/guide`（clean URL；`/guide.html` 由 Cloudflare 307 到 `/guide`）：静态「使用指南 + 功能一览 + 三步上手 + 同类对比 + 10 条 FAQ」，带 JSON-LD `TechArticle` + `BreadcrumbList` + `HowTo` + `FAQPage`；应用侧栏底部新增「使用指南」链接，`index.html` 的 `softwareHelp` 指向它
-- `public/robots.txt`（允许抓取，屏蔽 `/devtools-frame.html` 与 `/__health`，声明 Sitemap）、`public/sitemap.xml`（列出 `/` 与 `/guide`）
+- `public/privacy.html` → 线上 `/privacy`：隐私政策（网站 + WebHDC 投屏应用：不收集数据、无网络权限、投屏数据仅本机 USB 传输），JSON-LD `WebPage`；`index.html` 的 `privacyPolicy` 与 guide 页脚均指向它
+- `public/robots.txt`（允许抓取，屏蔽 `/devtools-frame.html` 与 `/__health`，声明 Sitemap）、`public/sitemap.xml`（列出 `/`、`/guide`、`/privacy`）
 - `devtools-frame.html` 加 `meta robots noindex`（内部 iframe，不进索引）
 - IndexNow 校验文件：`public/ab0402b0414cfe88e7d746a5f7f064eb.txt`（Bing / Yandex 等）
 - 构建时 `scripts/inline.mjs` 把 `public/{guide.html,robots.txt,sitemap.xml,og.png,<indexnow-key>.txt}` 一起同步到 `docs/`
@@ -166,8 +167,11 @@ scripts/inline.mjs             把 vite 产物内联成单文件 HTML 并同步 
 scripts/build-frame.mjs        用 esbuild 打包 frame.ts → dist/docs devtools-frame.html
 scripts/patch-webhdc-core.mjs  给 @webhdc/core 打补丁（postinstall）
 docs/index.html, docs/devtools-frame.html   GitHub Pages 托管产物（也是 Cloudflare Worker 的静态资源）
-public/guide.html, robots.txt, sitemap.xml, og.png   SEO 静态资源（构建时同步到 docs/）
+public/guide.html, privacy.html, robots.txt, sitemap.xml, og.png   SEO/隐私静态资源（构建时同步到 docs/）
 public/ab0402b0414cfe88e7d746a5f7f064eb.txt  IndexNow 校验文件
+cast-app/STORE.md              上架华为应用市场材料（AGC 文案/隐私表单/审核备注/截图清单/待办）
+cast-app/scripts/sign-material.mjs, inject-signing.mjs   hvigor CLI 加密签名材料生成/注入（./build.sh release）
+cast-app/store/icon-512.png, icon-216.png   商店用高清图标
 wrangler.jsonc                 Cloudflare Worker 配置（name=webhdc, assets=./docs）
 worker/index.ts                Worker 入口（ASSETS 绑定转发 + 安全头/缓存/__health）
 worker/worker-configuration.d.ts  wrangler types 生成的 Env 声明

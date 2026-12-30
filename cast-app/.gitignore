@@ -16,3 +16,7 @@ signing/
 *.p7b
 *.csr
 *.keystore
+
+# 发布构建产物与临时签名工作目录
+dist/
+.signing-work/
