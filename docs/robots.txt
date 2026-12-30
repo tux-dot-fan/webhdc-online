@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /devtools-frame.html
+Disallow: /__health
+
+Sitemap: https://webhdc.com/sitemap.xml

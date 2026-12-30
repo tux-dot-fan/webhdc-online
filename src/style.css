@@ -325,6 +325,8 @@ input[type="checkbox"] { accent-color: var(--accent); width: 14px; height: 14px;
 }
 .nav-collapse:hover:not(:disabled) { background: var(--hover-soft); color: var(--fg-dim); border-color: transparent; }
 .nav-collapse svg { width: 16px; height: 16px; }
+/* 侧栏底部「使用指南」静态页链接（复用 .tab 的排版与响应式规则） */
+a.nav-guide { text-decoration: none; }
 
 .sidenav.collapsed { width: 68px; padding: 12px 8px 10px; align-items: center; }
 .sidenav.collapsed .nav-group { height: 0; margin: 10px 0 0; overflow: hidden; visibility: hidden; }

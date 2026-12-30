@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WebHDC 使用指南 — 鸿蒙手机在浏览器里调试（免装 hdc / DevEco）</title>
+  <meta name="description" content="WebHDC 使用指南与常见问题：如何在 Chrome / Edge 里通过 WebUSB 直连鸿蒙（HarmonyOS / OpenHarmony）手机，免安装 hdc 与 DevEco Studio，完成终端 Shell、文件传输、HAP 安装、投屏、截屏、WebView 调试和 AI 助手操作。" />
+  <meta name="keywords" content="鸿蒙调试教程,hdc 网页版怎么用,WebUSB 鸿蒙,鸿蒙手机投屏电脑,鸿蒙安装 HAP 不用 DevEco,hdc webusb 教程,HarmonyOS 浏览器调试,OpenHarmony 调试工具" />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <link rel="canonical" href="https://webhdc.com/guide" />
+  <link rel="alternate" hreflang="zh-CN" href="https://webhdc.com/guide" />
+  <link rel="alternate" hreflang="x-default" href="https://webhdc.com/guide" />
+  <meta name="theme-color" content="#080b11" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#f6f7fb" media="(prefers-color-scheme: light)" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
+
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="WebHDC" />
+  <meta property="og:locale" content="zh_CN" />
+  <meta property="og:url" content="https://webhdc.com/guide" />
+  <meta property="og:title" content="WebHDC 使用指南 — 鸿蒙手机在浏览器里调试（免装 hdc / DevEco）" />
+  <meta property="og:description" content="三步上手 + 功能说明 + 常见问题：用 Chrome / Edge 打开网页，通过 WebUSB 直连鸿蒙手机，免安装 hdc 与 DevEco Studio。" />
+  <meta property="og:image" content="https://webhdc.com/og.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="WebHDC 使用指南 — 鸿蒙手机在浏览器里调试" />
+  <meta name="twitter:description" content="三步上手 + 常见问题：用 Chrome / Edge 通过 WebUSB 直连鸿蒙手机，免安装 hdc 与 DevEco Studio。" />
+  <meta name="twitter:image" content="https://webhdc.com/og.png" />
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "TechArticle",
+        "@id": "https://webhdc.com/guide#article",
+        "headline": "WebHDC 使用指南：在浏览器里调试鸿蒙手机（免装 hdc / DevEco）",
+        "description": "如何在 Chrome / Edge 里通过 WebUSB 直连 HarmonyOS / OpenHarmony 设备，使用终端、文件管理、HAP 安装、投屏、截屏、WebView 调试与 AI 助手。",
+        "inLanguage": "zh-CN",
+        "url": "https://webhdc.com/guide",
+        "mainEntityOfPage": "https://webhdc.com/guide",
+        "about": { "@id": "https://webhdc.com/#webapp" },
+        "isPartOf": { "@id": "https://webhdc.com/#website" },
+        "author": { "@type": "Organization", "name": "WebHDC", "url": "https://webhdc.com/" },
+        "publisher": { "@type": "Organization", "name": "WebHDC", "url": "https://webhdc.com/" }
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "WebHDC", "item": "https://webhdc.com/" },
+          { "@type": "ListItem", "position": 2, "name": "使用指南", "item": "https://webhdc.com/guide" }
+        ]
+      },
+      {
+        "@type": "HowTo",
+        "name": "怎么用 WebHDC 在浏览器里连接鸿蒙手机",
+        "description": "三步在 Chrome / Edge 中通过 WebUSB 直连 HarmonyOS / OpenHarmony 设备，无需安装 hdc 或 DevEco Studio。",
+        "totalTime": "PT2M",
+        "tool": [
+          { "@type": "HowToTool", "name": "Chrome 或 Edge 桌面浏览器" },
+          { "@type": "HowToTool", "name": "支持数据传输的 USB 线" },
+          { "@type": "HowToTool", "name": "开启开发者模式与 USB 调试的鸿蒙设备" }
+        ],
+        "step": [
+          { "@type": "HowToStep", "position": 1, "name": "连接手机", "text": "用 USB 线把 HarmonyOS / OpenHarmony 设备连接到电脑，在手机设置里开启开发者模式和 USB 调试。" },
+          { "@type": "HowToStep", "position": 2, "name": "授权 WebUSB 设备", "text": "用 Chrome 或 Edge 桌面版打开 https://webhdc.com，点击顶部「选择设备」，在浏览器弹窗中选中 HDC 设备并点击连接，手机上如弹出授权提示请选择允许。" },
+          { "@type": "HowToStep", "position": 3, "name": "使用各功能面板", "text": "连接成功后，用左侧导航（或快捷键 Alt+1..8）切换终端、文件、传输、系统监控、投屏、截图、应用和 WebView 调试面板。" }
+        ]
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "WebHDC 是什么？和 hdc 命令行有什么区别？",
+            "acceptedAnswer": { "@type": "Answer", "text": "WebHDC 是一个纯前端的鸿蒙在线调试工具，在浏览器里实现了 HDC over WebUSB 协议，因此不需要在电脑上安装 hdc 命令行或 DevEco Studio：用 Chrome 或 Edge 打开 https://webhdc.com，插上手机并授权即可。常用的 hdc 操作（shell、文件传输、安装 HAP、端口转发）都能在网页里完成。" }
+          },
+          {
+            "@type": "Question",
+            "name": "不用安装 DevEco Studio 或 hdc，真的可以用吗？需要什么环境？",
+            "acceptedAnswer": { "@type": "Answer", "text": "需要一台安装 Chrome 或 Edge 等 Chromium 内核桌面浏览器的电脑、一根支持数据传输的 USB 线，以及开启开发者模式与 USB 调试的 HarmonyOS / OpenHarmony 设备。网页必须通过 HTTPS 或 localhost 访问（WebUSB 安全上下文要求），https://webhdc.com 已满足。" }
+          },
+          {
+            "@type": "Question",
+            "name": "WebHDC 支持哪些设备？",
+            "acceptedAnswer": { "@type": "Answer", "text": "支持通过 USB 使用 HDC 协议的 HarmonyOS / OpenHarmony 手机、平板与开发板。Android 设备使用 ADB 协议，请改用 webadb 类工具；iOS 不适用。部分设备可能需要在手机上确认允许调试。" }
+          },
+          {
+            "@type": "Question",
+            "name": "浏览器弹窗里找不到设备或连接不上怎么办？",
+            "acceptedAnswer": { "@type": "Answer", "text": "请确认 USB 线支持数据传输（不是只能充电的线）；先点「选择设备」再在弹窗中选中 HDC 设备并点击连接，手机上如弹出授权提示请选择允许；Linux 需要给设备 USB 节点读写权限（udev 规则）；Windows 建议使用原装线并装好 HDC 驱动。" }
+          },
+          {
+            "@type": "Question",
+            "name": "我的数据会被上传到服务器吗？",
+            "acceptedAnswer": { "@type": "Answer", "text": "不会。WebHDC 是纯前端应用，设备通信全部通过浏览器 WebUSB 直接在你的电脑和手机之间进行，不经过 WebHDC 的服务器；页面静态资源由 Cloudflare 提供。只有你主动使用「AI 助手」时，对话内容才会发送到你自行配置的大模型接口地址，API Key 只保存在浏览器 localStorage 里。" }
+          },
+          {
+            "@type": "Question",
+            "name": "能安装 HAP、卸载应用吗？",
+            "acceptedAnswer": { "@type": "Answer", "text": "可以。在「应用」页选择本地 .hap 文件即可安装（对应 bm install -p），可选安装后删除远端安装包；还能列出已安装应用（bm dump -a）、按包名过滤、查看详情以及卸载（可保留数据）。" }
+          },
+          {
+            "@type": "Question",
+            "name": "投屏怎么用？需要在手机上装 App 吗？",
+            "acceptedAnswer": { "@type": "Answer", "text": "不需要手动安装：第一次点「开始投屏」时会自动下载并推送安装投屏组件 webhdc-cast.hap（包名 com.webhdc.cast），之后手机会弹出录屏授权，点允许即可看到画面。投屏使用 H.264 + WebCodecs 在浏览器里解码，支持点击、拖动、返回、Home 触控注入，分辨率短边 720、码率约 6 Mbps。部分正式设备可能拒绝安装自签名 HAP，此时需要换用正式签名的安装包。" }
+          },
+          {
+            "@type": "Question",
+            "name": "WebView 调试需要什么？",
+            "acceptedAnswer": { "@type": "Answer", "text": "「WebView 调试」页会扫描设备上的 devtools socket，自动做端口映射并内嵌官方 Chrome DevTools 前端，可调试应用里的 WebView 页面。该功能需要通过 http(s) 打开页面（不要用 file://），并且网络能够访问 chrome-devtools-frontend.appspot.com。" }
+          },
+          {
+            "@type": "Question",
+            "name": "WebHDC 和 scrcpy、Vysor、webadb 有什么不同？",
+            "acceptedAnswer": { "@type": "Answer", "text": "scrcpy 和 Vysor 面向 Android 的 ADB，需要安装客户端；webadb 是浏览器里的 ADB 工具。WebHDC 面向鸿蒙的 HDC 协议，同样在浏览器里运行、免安装，并额外提供 HAP 安装、系统监控、WebView 调试和 AI 助手。" }
+          },
+          {
+            "@type": "Question",
+            "name": "WebHDC 免费吗？开源吗？",
+            "acceptedAnswer": { "@type": "Answer", "text": "免费且开源，源码在 GitHub（tux-dot-fan/webhdc-online）。也可以下载单文件 HTML 离线使用，或自部署到 GitHub Pages、Cloudflare Workers。" }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+
+  <style>
+    :root {
+      --bg: #f6f7fb;
+      --panel: #ffffff;
+      --panel-2: #f1f3f9;
+      --fg: #131a26;
+      --fg-dim: #475268;
+      --fg-faint: #6b768c;
+      --line: #e2e6ef;
+      --accent: #3b6ff5;
+      --accent-2: #7a5cff;
+      --accent-soft: #e9efff;
+      --code-bg: #eef1f8;
+      --shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 8px 24px rgba(15, 23, 42, .06);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #080b11;
+        --panel: #0f131c;
+        --panel-2: #131927;
+        --fg: #e6e9f2;
+        --fg-dim: #a7b0c0;
+        --fg-faint: #7c8698;
+        --line: #1d2433;
+        --accent: #6aa1ff;
+        --accent-2: #9b7dff;
+        --accent-soft: rgba(91, 155, 255, .14);
+        --code-bg: #141b29;
+        --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 12px 32px rgba(0, 0, 0, .35);
+      }
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 84px; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font: 16px/1.75 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+      font-size: .9em;
+      background: var(--code-bg);
+      padding: .15em .4em;
+      border-radius: 6px;
+    }
+    .wrap { max-width: 920px; margin: 0 auto; padding: 0 22px; }
+
+    /* header */
+    header {
+      position: sticky; top: 0; z-index: 10;
+      background: color-mix(in srgb, var(--bg) 82%, transparent);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--line);
+    }
+    header .wrap { display: flex; align-items: center; justify-content: space-between; height: 60px; gap: 14px; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; color: var(--fg); letter-spacing: .01em; }
+    .brand:hover { text-decoration: none; }
+    .brand svg { width: 28px; height: 28px; border-radius: 8px; }
+    .nav { display: flex; align-items: center; gap: 18px; font-size: 14px; }
+    .nav a { color: var(--fg-dim); }
+    .nav a:hover { color: var(--fg); }
+    .cta {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 16px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #fff !important; font-weight: 600; font-size: 14px;
+      box-shadow: 0 4px 14px rgba(59, 111, 245, .28);
+    }
+    .cta:hover { text-decoration: none; filter: brightness(1.06); }
+
+    /* hero */
+    .hero { padding: 54px 0 22px; }
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-size: 12.5px; font-weight: 600; letter-spacing: .04em;
+      color: var(--accent);
+      background: var(--accent-soft);
+      border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent);
+      border-radius: 999px; padding: 5px 12px;
+    }
+    h1 {
+      font-size: clamp(28px, 4.4vw, 40px);
+      line-height: 1.25;
+      letter-spacing: -.02em;
+      margin: 18px 0 14px;
+      font-weight: 800;
+    }
+    .lead { font-size: 17.5px; color: var(--fg-dim); max-width: 46em; margin: 0 0 22px; }
+    .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+    .btn-ghost {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 16px; border-radius: 10px;
+      border: 1px solid var(--line); color: var(--fg-dim); font-size: 14px; font-weight: 500;
+      background: var(--panel);
+    }
+    .btn-ghost:hover { text-decoration: none; color: var(--fg); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+
+    h2 {
+      font-size: 24px; line-height: 1.35; letter-spacing: -.01em;
+      margin: 48px 0 8px; font-weight: 750;
+    }
+    h2 + .sub { margin: 0 0 18px; color: var(--fg-faint); font-size: 14px; }
+    h3 { font-size: 16px; margin: 0 0 4px; font-weight: 650; }
+
+    /* tldr callout */
+    .tldr {
+      margin: 26px 0 6px;
+      padding: 16px 18px;
+      border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line));
+      background: linear-gradient(180deg, var(--accent-soft), transparent 140%);
+      border-radius: 14px;
+      font-size: 15px;
+    }
+    .tldr strong { color: var(--fg); }
+
+    /* feature cards */
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; margin-top: 16px; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 16px 16px 14px;
+      box-shadow: var(--shadow);
+    }
+    .card p { margin: 0; color: var(--fg-dim); font-size: 14px; line-height: 1.65; }
+    .card .tag {
+      display: inline-block; margin-bottom: 8px;
+      font-size: 11px; font-weight: 600; letter-spacing: .04em;
+      color: var(--fg-faint); border: 1px solid var(--line);
+      border-radius: 6px; padding: 1px 6px;
+    }
+
+    /* steps */
+    ol.steps { list-style: none; padding: 0; margin: 16px 0 0; counter-reset: step; display: grid; gap: 12px; }
+    ol.steps li {
+      counter-increment: step;
+      position: relative;
+      background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+      padding: 16px 18px 16px 58px; box-shadow: var(--shadow);
+    }
+    ol.steps li::before {
+      content: counter(step);
+      position: absolute; left: 16px; top: 15px;
+      width: 28px; height: 28px; border-radius: 9px;
+      display: grid; place-items: center;
+      font: 700 14px/1 -apple-system, sans-serif; color: #fff;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    }
+    ol.steps li p { margin: 2px 0 0; color: var(--fg-dim); font-size: 14.5px; }
+
+    /* table */
+    .table-wrap { overflow-x: auto; margin-top: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); box-shadow: var(--shadow); }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { padding: 10px 14px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { color: var(--fg-faint); font-weight: 600; font-size: 12.5px; letter-spacing: .02em; white-space: nowrap; }
+    tr:last-child td { border-bottom: none; }
+    td:first-child { font-weight: 600; white-space: nowrap; }
+
+    /* faq */
+    details {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 0 16px;
+      margin-top: 10px;
+      box-shadow: var(--shadow);
+    }
+    summary {
+      cursor: pointer; list-style: none;
+      padding: 13px 0; font-weight: 600; font-size: 15px;
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 14px;
+    }
+    summary::-webkit-details-marker { display: none; }
+    summary::after { content: "+"; color: var(--fg-faint); font-weight: 400; font-size: 20px; line-height: 1; flex: none; margin-top: 1px; }
+    details[open] summary::after { content: "–"; }
+    details[open] summary { color: var(--fg); }
+    details .a { padding: 0 0 14px; color: var(--fg-dim); font-size: 14.5px; }
+    details .a p { margin: 0 0 8px; }
+    details .a p:last-child { margin-bottom: 0; }
+
+    /* note */
+    .note {
+      margin-top: 18px; padding: 12px 16px;
+      border-left: 3px solid var(--accent);
+      background: var(--panel-2);
+      border-radius: 0 10px 10px 0;
+      color: var(--fg-dim); font-size: 14px;
+    }
+    ul.plain { margin: 8px 0 0; padding-left: 20px; color: var(--fg-dim); }
+    ul.plain li { margin: 4px 0; }
+
+    footer { margin: 56px 0 0; border-top: 1px solid var(--line); }
+    footer .wrap { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; justify-content: space-between; padding: 22px 22px 34px; color: var(--fg-faint); font-size: 13.5px; }
+    footer nav { display: flex; gap: 18px; }
+    footer a { color: var(--fg-dim); }
+
+    @media (max-width: 560px) {
+      .nav a:not(.cta) { display: none; }
+      .hero { padding-top: 36px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <a class="brand" href="https://webhdc.com/">
+        <svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b9bff"/><stop offset="1" stop-color="#7a5cff"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#bg)"/><path d="M51 32 41.5 48.5H22.5L13 32l9.5-16.5h19Z" fill="none" stroke="#fff" stroke-width="4.5" stroke-linejoin="round"/></svg>
+        WebHDC
+      </a>
+      <nav class="nav" aria-label="页面导航">
+        <a href="#features">功能</a>
+        <a href="#steps">上手</a>
+        <a href="#faq">常见问题</a>
+        <a href="https://github.com/tux-dot-fan/webhdc-online" rel="noopener">GitHub</a>
+        <a class="cta" href="https://webhdc.com/">打开 WebHDC →</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <span class="eyebrow">使用指南 · HarmonyOS / OpenHarmony</span>
+      <h1>在浏览器里调试鸿蒙手机：WebHDC 使用指南</h1>
+      <p class="lead">
+        WebHDC 是一个免费的鸿蒙在线调试工具（hdc 网页版）：用 Chrome 或 Edge 打开网页，通过 WebUSB 直连手机，
+        <strong>不用安装 hdc 命令行，也不用装 DevEco Studio</strong>。终端 Shell、文件管理、HAP 安装、实时投屏、截屏、系统监控、WebView 调试和 AI 助手都在一个页面里完成。
+      </p>
+      <div class="hero-actions">
+        <a class="cta" href="https://webhdc.com/">立即打开 WebHDC →</a>
+        <a class="btn-ghost" href="https://github.com/tux-dot-fan/webhdc-online" rel="noopener">GitHub 源码</a>
+      </div>
+      <div class="tldr">
+        <strong>一句话上手：</strong>用 Chrome / Edge 桌面版打开 <a href="https://webhdc.com/">webhdc.com</a> → 插上开启「USB 调试」的鸿蒙手机 → 点顶部「选择设备」并在弹窗里选中 HDC 设备授权 → 左侧选功能开始用（快捷键 <code>Alt+1..8</code>）。
+      </div>
+    </section>
+
+    <section id="features">
+      <h2>功能一览</h2>
+      <p class="sub">覆盖日常调试最常用的 9 个环节，全部在浏览器里完成，设备数据不经过服务器。</p>
+      <div class="grid">
+        <article class="card">
+          <span class="tag">终端</span>
+          <h3>交互式 Shell 与命令执行</h3>
+          <p>连接真实 PTY Shell（<code>openShell</code>），支持退格、Ctrl-C、方向键与 256 色 / truecolor，11 套配色可选；也可切换到「命令」模式执行单条命令并翻历史。</p>
+        </article>
+        <article class="card">
+          <span class="tag">文件</span>
+          <h3>文件管理</h3>
+          <p>面包屑浏览设备目录，按名称 / 大小 / 时间 / 权限排序；支持上传、流式下载、重命名、删除、新建文件夹，可拖拽上传。</p>
+        </article>
+        <article class="card">
+          <span class="tag">传输</span>
+          <h3>指定路径上传 / 下载</h3>
+          <p>直接向指定远端路径推送本地文件，或从设备拉取文件到浏览器下载，带进度条与状态提示。</p>
+        </article>
+        <article class="card">
+          <span class="tag">系统监控</span>
+          <h3>实时性能监控</h3>
+          <p>每秒采集 <code>/proc</code> 与 <code>/sys</code>：CPU 各核利用率与频率、内存、存储 I/O、网络速率、温度、电池电量与功耗，画出实时曲线。</p>
+        </article>
+        <article class="card">
+          <span class="tag">投屏</span>
+          <h3>实时投屏与触控</h3>
+          <p>设备端 H.264 编码推流，浏览器用 WebCodecs 解码显示；支持点击、拖动、返回、Home 触控注入，显示 fps / 分辨率 / 码率。</p>
+        </article>
+        <article class="card">
+          <span class="tag">截图</span>
+          <h3>屏幕截图</h3>
+          <p>调用 <code>snapshot_display</code> 截屏并拉回浏览器预览、下载，自动清理设备上的临时文件。</p>
+        </article>
+        <article class="card">
+          <span class="tag">应用</span>
+          <h3>HAP 安装与卸载</h3>
+          <p>选择本地 <code>.hap</code> 安装包推送到设备并用 <code>bm install -p</code> 安装；可列出已安装应用、按包名过滤、查看详情和卸载（可保留数据）。</p>
+        </article>
+        <article class="card">
+          <span class="tag">WebView 调试</span>
+          <h3>内嵌 Chrome DevTools</h3>
+          <p>发现设备上的 devtools socket、自动做端口映射，并把官方 Chrome DevTools 前端嵌进页面，直接调试 App 的 WebView。</p>
+        </article>
+        <article class="card">
+          <span class="tag">AI 助手</span>
+          <h3>接入大模型执行设备命令</h3>
+          <p>支持 OpenAI / Anthropic 兼容接口（OpenAI、DeepSeek、Moonshot、智谱、通义千问、Ollama 等预设），填 Key 即用，可开关「连续会话」「允许执行设备命令」。</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="steps">
+      <h2>三步上手</h2>
+      <p class="sub">不需要安装任何软件，只需要 Chrome / Edge 桌面版 + 一根数据线。</p>
+      <ol class="steps">
+        <li>
+          <h3>准备手机与数据线</h3>
+          <p>用支持数据传输的 USB 线把 HarmonyOS / OpenHarmony 设备连到电脑；在手机「设置 → 关于本机」连续点击版本号开启开发者模式，再打开「USB 调试」。</p>
+        </li>
+        <li>
+          <h3>打开网页并授权设备</h3>
+          <p>用 Chrome 或 Edge 桌面版打开 <a href="https://webhdc.com/">https://webhdc.com</a>，点顶部「选择设备」，在浏览器弹窗里选中 HDC 设备并点击连接；如果手机屏幕弹出「允许调试」之类的提示，点允许。</p>
+        </li>
+        <li>
+          <h3>开始调试</h3>
+          <p>连接成功后，用左侧导航（或快捷键 <code>Alt+1..8</code>）切换终端、文件、传输、系统监控、投屏、截图、应用、WebView 调试面板；底部日志区可展开查看每条命令与输出。</p>
+        </li>
+      </ol>
+      <div class="note">
+        <strong>环境要求：</strong>Chromium 内核桌面浏览器（Chrome / Edge，需支持 WebUSB）；页面必须通过 HTTPS 或 localhost 打开（<code>https://webhdc.com</code> 已满足，直接双击本地 <code>.html</code> 文件无法使用 WebUSB）；系统支持 Windows、macOS、Linux。
+      </div>
+    </section>
+
+    <section id="compare">
+      <h2>和同类工具怎么选</h2>
+      <p class="sub">不同协议、不同使用方式，按你的设备选即可。</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>工具</th><th>适用设备</th><th>需要安装客户端</th><th>主要能力</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>WebHDC</td><td>HarmonyOS / OpenHarmony（HDC）</td><td>不需要，浏览器即用</td><td>终端、文件、HAP 安装、投屏、截屏、系统监控、WebView 调试、AI 助手</td></tr>
+            <tr><td>hdc / DevEco Studio</td><td>HarmonyOS / OpenHarmony（HDC）</td><td>需要（SDK / IDE）</td><td>官方完整调试链路，功能最全但环境较重</td></tr>
+            <tr><td>scrcpy / Vysor</td><td>Android（ADB）</td><td>需要</td><td>屏幕镜像与键鼠控制，不支持鸿蒙 HDC</td></tr>
+            <tr><td>webadb</td><td>Android（ADB）</td><td>不需要，浏览器即用</td><td>浏览器里的 ADB，不支持鸿蒙 HDC</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="faq">
+      <h2>常见问题</h2>
+      <p class="sub">连不上、权限、投屏、数据安全……先看这里。</p>
+
+      <details open>
+        <summary>WebHDC 是什么？和 hdc 命令行有什么区别？</summary>
+        <div class="a">
+          <p>WebHDC 是一个纯前端的鸿蒙在线调试工具，在浏览器里实现了 HDC over WebUSB 协议，因此不需要在电脑上安装 hdc 命令行或 DevEco Studio：用 Chrome 或 Edge 打开 <a href="https://webhdc.com/">https://webhdc.com</a>，插上手机并授权即可。</p>
+          <p>常用的 hdc 操作（shell、文件传输、安装 HAP、端口转发）都能在网页里完成。</p>
+        </div>
+      </details>
+
+      <details>
+        <summary>不用安装 DevEco Studio 或 hdc，真的可以用吗？需要什么环境？</summary>
+        <div class="a">
+          <p>需要一台安装 Chrome 或 Edge 等 Chromium 内核桌面浏览器的电脑、一根支持数据传输的 USB 线，以及开启开发者模式与 USB 调试的 HarmonyOS / OpenHarmony 设备。</p>
+          <p>网页必须通过 HTTPS 或 localhost 访问（WebUSB 安全上下文要求），<code>https://webhdc.com</code> 已满足。</p>
+        </div>
+      </details>
+
+      <details>
+        <summary>WebHDC 支持哪些设备？</summary>
+        <div class="a">
+          <p>支持通过 USB 使用 HDC 协议的 HarmonyOS / OpenHarmony 手机、平板与开发板。Android 设备使用 ADB 协议，请改用 webadb 类工具；iOS 不适用。</p>
+          <p>部分设备可能需要在手机上确认允许调试。</p>
+        </div>
+      </details>
+
+      <details>
+        <summary>浏览器弹窗里找不到设备或连接不上怎么办？</summary>
+        <div class="a">
+          <p>请先确认 USB 线支持数据传输（不是只能充电的线）；先点「选择设备」再在弹窗中选中 HDC 设备并点击连接，手机上如弹出授权提示请选择允许。</p>
+          <p>Linux 需要给设备 USB 节点读写权限（udev 规则）；Windows 建议使用原装线并装好 HDC 驱动；另外请确认浏览器是桌面版 Chrome / Edge，而不是移动浏览器或内置 WebView。</p>
+        </div>
+      </details>
+
+      <details>
+        <summary>我的数据会被上传到服务器吗？</summary>
+        <div class="a">
+          <p>不会。WebHDC 是纯前端应用，设备通信全部通过浏览器 WebUSB 直接在你的电脑和手机之间进行，不经过 WebHDC 的服务器；页面静态资源由 Cloudflare 提供。</p>
+          <p>只有你主动使用「AI 助手」时，对话内容才会发送到你自行配置的大模型接口地址，API Key 只保存在浏览器 localStorage 里。</p>
+        </div>
+      </details>
+
+      <details>
+        <summary>能安装 HAP、卸载应用吗？</summary>
+        <div class="a">
+          <p>可以。在「应用」页选择本地 <code>.hap</code> 文件即可安装（对应 <code>bm install -p</code>），可选安装后删除远端安装包。</p>
+          <p>还能列出已安装应用（<code>bm dump -a</code>）、按包名过滤、查看详情以及卸载（可保留数据）。</p>
+        </div>
+      </details>
+
+      <details>
+        <summary>投屏怎么用？需要在手机上装 App 吗？</summary>
+        <div class="a">
+          <p>不需要手动安装：第一次点「开始投屏」时会自动下载并推送安装投屏组件 <code>webhdc-cast.hap</code>（包名 <code>com.webhdc.cast</code>），之后手机会弹出录屏授权，点允许即可看到画面。</p>
+          <p>投屏使用 H.264 + WebCodecs 在浏览器里解码，支持点击、拖动、返回、Home 触控注入，分辨率短边 720、码率约 6 Mbps。部分正式设备可能拒绝安装自签名 HAP，此时需要换用正式签名的安装包。</p>
+        </div>
+      </details>
+
+      <details>
+        <summary>WebView 调试需要什么？</summary>
+        <div class="a">
+          <p>「WebView 调试」页会扫描设备上的 devtools socket，自动做端口映射并内嵌官方 Chrome DevTools 前端，可调试应用里的 WebView 页面。</p>
+          <p>该功能需要通过 http(s) 打开页面（不要用 <code>file://</code>），并且网络能够访问 <code>chrome-devtools-frontend.appspot.com</code>。</p>
+        </div>
+      </details>
+
+      <details>
+        <summary>WebHDC 和 scrcpy、Vysor、webadb 有什么不同？</summary>
+        <div class="a">
+          <p>scrcpy 和 Vysor 面向 Android 的 ADB，需要安装客户端；webadb 是浏览器里的 ADB 工具。WebHDC 面向鸿蒙的 HDC 协议，同样在浏览器里运行、免安装，并额外提供 HAP 安装、系统监控、WebView 调试和 AI 助手。</p>
+        </div>
+      </details>
+
+      <details>
+        <summary>WebHDC 免费吗？开源吗？</summary>
+        <div class="a">
+          <p>免费且开源，源码在 <a href="https://github.com/tux-dot-fan/webhdc-online" rel="noopener">GitHub（tux-dot-fan/webhdc-online）</a>。也可以下载单文件 HTML 离线使用，或自部署到 GitHub Pages、Cloudflare Workers。</p>
+        </div>
+      </details>
+    </section>
+
+    <section id="next" style="margin-top:44px;">
+      <div class="tldr">
+        <strong>准备好了吗？</strong> <a href="https://webhdc.com/">打开 WebHDC</a>，插上手机，点「选择设备」开始调试。
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>© 2026 WebHDC · 浏览器直连鸿蒙设备（HarmonyOS / OpenHarmony）</span>
+      <nav aria-label="页脚链接">
+        <a href="https://webhdc.com/">首页</a>
+        <a href="/guide">使用指南</a>
+        <a href="https://github.com/tux-dot-fan/webhdc-online" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

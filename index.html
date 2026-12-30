@@ -3,11 +3,93 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#080b11" />
+  <meta name="theme-color" content="#080b11" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#f6f7fb" media="(prefers-color-scheme: light)" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgdmlld0JveD0iMCAwIDY0IDY0Ij48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiM1YjliZmYiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiM3YTVjZmYiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNiIgZmlsbD0idXJsKCNnKSIvPjxwYXRoIGQ9Ik01MSAzMiA0MS41IDQ4LjVIMjIuNUwxMyAzMmw5LjUtMTYuNWgxOVoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI0LjUiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L3N2Zz4=" />
-  <title>WebHDC · 浏览器直连鸿蒙设备</title>
+
+  <!-- SEO -->
+  <title>WebHDC · 鸿蒙手机在线调试工具 — 浏览器 WebUSB 直连（hdc 网页版）</title>
+  <meta name="description" content="WebHDC 是免费的鸿蒙（HarmonyOS / OpenHarmony）在线调试工具：用 Chrome / Edge 打开网页，通过 WebUSB 直连手机，免安装 hdc 和 DevEco Studio，支持终端 Shell、文件管理、HAP 安装、实时投屏、截屏、系统监控、WebView 调试和 AI 助手，纯前端不经过服务器。" />
+  <meta name="keywords" content="鸿蒙调试工具,hdc 网页版,hdc 在线,hdc webusb,WebUSB 鸿蒙,HarmonyOS 调试,OpenHarmony 调试,鸿蒙投屏,鸿蒙截图,鸿蒙 HAP 安装,hap 安装工具,WebView 调试,hdc gui,不用 DevEco Studio,webadb 鸿蒙,scrcpy 鸿蒙,鸿蒙终端" />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <meta name="application-name" content="WebHDC" />
+  <meta name="apple-mobile-web-app-title" content="WebHDC" />
+  <link rel="canonical" href="https://webhdc.com/" />
+  <link rel="alternate" hreflang="zh-CN" href="https://webhdc.com/" />
+  <link rel="alternate" hreflang="x-default" href="https://webhdc.com/" />
+  <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
+
+  <!-- Open Graph / Twitter -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="WebHDC" />
+  <meta property="og:locale" content="zh_CN" />
+  <meta property="og:url" content="https://webhdc.com/" />
+  <meta property="og:title" content="WebHDC · 鸿蒙手机在线调试工具 — 浏览器 WebUSB 直连（hdc 网页版）" />
+  <meta property="og:description" content="不用装 hdc 和 DevEco Studio：Chrome / Edge 打开网页、插上手机即可终端、文件管理、HAP 安装、投屏、截屏、WebView 调试与 AI 助手。" />
+  <meta property="og:image" content="https://webhdc.com/og.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="WebHDC — 浏览器直连鸿蒙设备" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="WebHDC · 鸿蒙手机在线调试工具 — 浏览器 WebUSB 直连（hdc 网页版）" />
+  <meta name="twitter:description" content="不用装 hdc 和 DevEco Studio：Chrome / Edge 打开网页、插上手机即可终端、文件管理、HAP 安装、投屏、截屏、WebView 调试与 AI 助手。" />
+  <meta name="twitter:image" content="https://webhdc.com/og.png" />
+
+  <!-- 结构化数据：WebSite + WebApplication -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "https://webhdc.com/#website",
+        "url": "https://webhdc.com/",
+        "name": "WebHDC",
+        "alternateName": "WebHDC Online",
+        "description": "浏览器直连鸿蒙设备（HarmonyOS / OpenHarmony）的在线调试工具，基于 WebUSB 实现 HDC 协议。",
+        "inLanguage": "zh-CN"
+      },
+      {
+        "@type": "WebApplication",
+        "@id": "https://webhdc.com/#webapp",
+        "name": "WebHDC",
+        "alternateName": ["WebHDC Online", "鸿蒙网页版调试工具", "hdc 网页版"],
+        "url": "https://webhdc.com/",
+        "description": "免安装的鸿蒙（HarmonyOS / OpenHarmony）在线调试工具：Chrome / Edge 通过 WebUSB 直连手机，提供终端 Shell、文件管理、HAP 安装、实时投屏、截屏、系统监控、WebView 调试与 AI 助手。",
+        "applicationCategory": "DeveloperApplication",
+        "applicationSubCategory": "HarmonyOS / OpenHarmony 调试工具",
+        "operatingSystem": "Chrome / Edge / Chromium 桌面浏览器（支持 WebUSB）",
+        "browserRequirements": "需要 WebUSB（Chromium 内核桌面浏览器），并通过 HTTPS 访问",
+        "inLanguage": ["zh-CN"],
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "CNY" },
+        "featureList": [
+          "终端 Shell（交互 PTY / 一次性命令）",
+          "文件管理（浏览 / 上传 / 下载 / 重命名 / 删除）",
+          "HAP 安装与已安装应用管理（bm install / uninstall）",
+          "实时投屏（H.264 + WebCodecs）与触控注入",
+          "屏幕截图",
+          "系统监控（CPU / 内存 / 存储 I/O / 网络 / 温度 / 电源）",
+          "WebView 内嵌 Chrome DevTools 调试",
+          "AI 助手（OpenAI / Anthropic 兼容接口，可选执行设备命令）"
+        ],
+        "screenshot": "https://webhdc.com/og.png",
+        "softwareHelp": "https://webhdc.com/guide",
+        "sameAs": ["https://github.com/tux-dot-fan/webhdc-online"],
+        "publisher": { "@type": "Organization", "name": "WebHDC", "url": "https://github.com/tux-dot-fan/webhdc-online" }
+      }
+    ]
+  }
+  </script>
 </head>
 <body>
+  <noscript>
+    <div style="max-width:760px;margin:0 auto;padding:28px 20px;font:15px/1.7 system-ui,-apple-system,'Segoe UI',sans-serif;color:#e6e9f2;background:#080b11;">
+      <h1 style="font-size:24px;margin:0 0 12px;">WebHDC — 浏览器直连鸿蒙设备的在线调试工具</h1>
+      <p>WebHDC 是免费的鸿蒙（HarmonyOS / OpenHarmony）在线调试工具：用 Chrome / Edge 打开网页、通过 WebUSB 直连手机，免安装 hdc 与 DevEco Studio，支持终端 Shell、文件管理、HAP 安装、实时投屏、截屏、系统监控、WebView 调试与 AI 助手。</p>
+      <p>本工具需要启用 JavaScript（并在浏览器弹窗中授权 WebUSB 设备）。了解更多：<a href="/guide" style="color:#7aa7ff;">WebHDC 使用指南与常见问题</a> · <a href="https://github.com/tux-dot-fan/webhdc-online" style="color:#7aa7ff;">GitHub 源码</a></p>
+    </div>
+  </noscript>
   <div id="app">
     <header>
       <div class="brand">WebHDC <span>浏览器直连 HarmonyOS / OpenHarmony</span></div>
@@ -74,6 +156,10 @@
         </button>
 
         <div class="nav-spacer"></div>
+        <a class="tab nav-guide" href="/guide" title="使用指南与常见问题" rel="help">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/></svg>
+          <span class="nav-text"><span class="nav-label">使用指南</span><span class="nav-desc">新手必读 · 常见问题</span></span>
+        </a>
         <button class="nav-collapse" id="btnNavCollapse" type="button" title="收起 / 展开侧栏">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
           <span class="nav-label">收起侧栏</span>

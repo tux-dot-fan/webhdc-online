@@ -110,6 +110,20 @@ npm run cf:deploy        # 部署（改完 docs/ 后重新跑一遍即可更新�
 2. 网页：点「选择设备」→ 选鸿蒙设备 → 手机弹窗点「允许」。
 3. 各标签页按需使用；WebView 调试需应用侧开启 `setWebContentsDebuggingEnabled(true)` 并保持页面运行。
 
+详细步骤、功能说明与 10 条常见问题见 **https://webhdc.com/guide**（应用侧栏底部「使用指南」也有入口）。
+
+## SEO
+
+针对开发者搜索「鸿蒙调试工具 / hdc 网页版 / WebUSB 鸿蒙 / 免装 DevEco 安装 HAP / 鸿蒙投屏」等意图做的静态 SEO：
+
+- `index.html` head：title / description / keywords、canonical（`https://webhdc.com/`）、hreflang、robots、Open Graph / Twitter Card（配图 `/og.png` 1200×630）、JSON-LD `WebSite` + `WebApplication`（含 featureList、offers）
+- `public/guide.html` → 线上 `/guide`（clean URL；`/guide.html` 由 Cloudflare 307 到 `/guide`）：静态「使用指南 + 功能一览 + 三步上手 + 同类对比 + 10 条 FAQ」，带 JSON-LD `TechArticle` + `BreadcrumbList` + `HowTo` + `FAQPage`；应用侧栏底部新增「使用指南」链接，`index.html` 的 `softwareHelp` 指向它
+- `public/robots.txt`（允许抓取，屏蔽 `/devtools-frame.html` 与 `/__health`，声明 Sitemap）、`public/sitemap.xml`（列出 `/` 与 `/guide`）
+- `devtools-frame.html` 加 `meta robots noindex`（内部 iframe，不进索引）
+- IndexNow 校验文件：`public/ab0402b0414cfe88e7d746a5f7f064eb.txt`（Bing / Yandex 等）
+- 构建时 `scripts/inline.mjs` 把 `public/{guide.html,robots.txt,sitemap.xml,og.png,<indexnow-key>.txt}` 一起同步到 `docs/`
+- 建议在 Google Search Console / Bing Webmaster / 百度搜索资源平台提交 `https://webhdc.com/sitemap.xml`（需账号登录，无法由 CI 代办）
+
 ## 硬性要求
 
 - 仅 Chromium 内核（Chrome / Edge）。Firefox / Safari 不支持 WebUSB。
@@ -152,6 +166,8 @@ scripts/inline.mjs             把 vite 产物内联成单文件 HTML 并同步 
 scripts/build-frame.mjs        用 esbuild 打包 frame.ts → dist/docs devtools-frame.html
 scripts/patch-webhdc-core.mjs  给 @webhdc/core 打补丁（postinstall）
 docs/index.html, docs/devtools-frame.html   GitHub Pages 托管产物（也是 Cloudflare Worker 的静态资源）
+public/guide.html, robots.txt, sitemap.xml, og.png   SEO 静态资源（构建时同步到 docs/）
+public/ab0402b0414cfe88e7d746a5f7f064eb.txt  IndexNow 校验文件
 wrangler.jsonc                 Cloudflare Worker 配置（name=webhdc, assets=./docs）
 worker/index.ts                Worker 入口（ASSETS 绑定转发 + 安全头/缓存/__health）
 worker/worker-configuration.d.ts  wrangler types 生成的 Env 声明

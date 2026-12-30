@@ -35,8 +35,8 @@ export default {
       headers.set(name, value);
     }
 
-    if (url.pathname === '/' || url.pathname === '/index.html') {
-      // 单文件应用：每次都拿最新版（用户刷新即可看到更新）
+    if (url.pathname === '/' || url.pathname.endsWith('.html')) {
+      // 单文件应用 / 指南页：每次都拿最新版（用户刷新即可看到更新）
       headers.set('cache-control', 'no-cache');
     } else if (url.pathname.endsWith('.hap')) {
       // 投屏组件：下载用，字节固定可短缓存
@@ -44,8 +44,9 @@ export default {
       headers.set('cache-control', 'public, max-age=600');
     } else if (/\.(?:png|ico|svg)$/u.test(url.pathname)) {
       headers.set('cache-control', 'public, max-age=86400');
-    } else if (url.pathname.endsWith('/devtools-frame.html')) {
-      headers.set('cache-control', 'no-cache');
+    } else if (/\.(?:txt|xml)$/u.test(url.pathname)) {
+      // robots.txt / sitemap.xml
+      headers.set('cache-control', 'public, max-age=3600');
     }
 
     return new Response(asset.body, {
