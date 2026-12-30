@@ -1,5 +1,8 @@
-// 顶栏账户菜单：邮箱验证码注册 / 登录、Google 登录（GIS）、退出登录
+// 顶栏账户入口：未登录 → 登录/注册弹窗；已登录 → 个人中心（资料 + 剩余积分 + 充值入口）
 // 后端接口：/api/auth/{config,me,request-code,register,login,logout,google}（见 worker/api.ts）
+// 积分接口：/api/agent/credits、/api/agent/checkout（见 src/credits.ts）
+
+import { fetchCredits, onCredits, startCheckout } from './credits';
 
 export interface PublicUser {
   id: string;
@@ -27,9 +30,10 @@ let cooldownTimer: number | null = null;
 let codeSent = false;
 let busy = false;
 let googleRendered = false;
+let buying = false;
 
-let modal: HTMLDivElement | null = null;
-let menu: HTMLDivElement | null = null;
+let loginModal: HTMLDivElement | null = null;
+let profileModal: HTMLDivElement | null = null;
 
 function byId<T extends HTMLElement>(id: string): T | null {
   return document.getElementById(id) as T | null;
@@ -42,73 +46,19 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, t
   return node;
 }
 
-function setError(text: string): void {
-  const p = byId<HTMLParagraphElement>('acctError');
-  if (!p) return;
-  p.textContent = text;
-  p.hidden = !text;
+function setHidden(node: HTMLElement | null, hidden: boolean): void {
+  if (node) node.hidden = hidden;
 }
 
-function setBusy(next: boolean): void {
-  busy = next;
-  for (const id of ['acctSubmit', 'acctSendCode']) {
-    const b = byId<HTMLButtonElement>(id);
-    if (b) b.disabled = next || (id === 'acctSendCode' && (cooldown > 0 || !emailValue() || !passwordValue()));
-  }
-  const submit = byId<HTMLButtonElement>('acctSubmit');
-  if (submit) submit.textContent = next ? '请稍候…' : activeTab === 'login' ? '登录' : '创建账号';
+function fmtDate(iso: string): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '—';
+  const pad = (n: number): string => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-function emailValue(): string {
-  return (byId<HTMLInputElement>('acctEmail')?.value ?? '').trim().toLowerCase();
-}
-
-function passwordValue(): string {
-  return byId<HTMLInputElement>('acctPassword')?.value ?? '';
-}
-
-function updateSendButton(): void {
-  const btn = byId<HTMLButtonElement>('acctSendCode');
-  if (!btn) return;
-  const can = !busy && cooldown <= 0 && Boolean(emailValue()) && passwordValue().length >= 8 && activeTab === 'register';
-  btn.disabled = !can;
-  btn.textContent = cooldown > 0 ? `${cooldown}s 后重发` : codeSent ? '重新发送验证码' : '发送验证码';
-}
-
-function startCooldown(seconds: number): void {
-  cooldown = seconds;
-  updateSendButton();
-  if (cooldownTimer !== null) window.clearInterval(cooldownTimer);
-  cooldownTimer = window.setInterval(() => {
-    cooldown -= 1;
-    if (cooldown <= 0) {
-      cooldown = 0;
-      if (cooldownTimer !== null) window.clearInterval(cooldownTimer);
-      cooldownTimer = null;
-    }
-    updateSendButton();
-  }, 1000);
-}
-
-function switchTab(tab: Tab): void {
-  activeTab = tab;
-  codeSent = false;
-  setError('');
-  const isReg = tab === 'register';
-  for (const btn of document.querySelectorAll<HTMLButtonElement>('.acct-tab')) {
-    btn.classList.toggle('active', btn.dataset.tab === tab);
-  }
-  const regOnly = byId<HTMLElement>('acctRegOnly');
-  if (regOnly) regOnly.hidden = !isReg;
-  const confirmRow = byId<HTMLElement>('acctConfirmRow');
-  if (confirmRow) confirmRow.hidden = !isReg;
-  const codeRow = byId<HTMLElement>('acctCodeRow');
-  if (codeRow) codeRow.hidden = !isReg;
-  const sendRow = byId<HTMLElement>('acctSendRow');
-  if (sendRow) sendRow.hidden = !isReg;
-  updateSendButton();
-  setBusy(false);
-}
+// ---------------- 通用 API ----------------
 
 async function api<T>(path: string, body?: unknown): Promise<{ ok: boolean; status: number; data: T }> {
   const res = await fetch(path, {
@@ -166,63 +116,69 @@ function errorText(data: unknown, status: number): string {
   return `请求失败（HTTP ${status}）`;
 }
 
-function applyUser(next: PublicUser | null): void {
-  user = next;
-  const btn = byId<HTMLButtonElement>('btnAccount');
-  const label = byId<HTMLSpanElement>('acctLabel');
-  if (label) {
-    label.textContent = user ? (user.name || user.email.split('@')[0]) : '登录';
+// ---------------- 登录 / 注册弹窗 ----------------
+
+function setError(text: string): void {
+  const p = byId<HTMLParagraphElement>('acctError');
+  if (!p) return;
+  p.textContent = text;
+  p.hidden = !text;
+}
+
+function setBusy(next: boolean): void {
+  busy = next;
+  for (const id of ['acctSubmit', 'acctSendCode']) {
+    const b = byId<HTMLButtonElement>(id);
+    if (b) b.disabled = next || (id === 'acctSendCode' && (cooldown > 0 || !emailValue() || !passwordValue()));
   }
-  if (btn) {
-    btn.classList.toggle('on', Boolean(user));
-    btn.title = user ? `已登录：${user.email}` : '登录 / 注册';
-  }
-  if (menu) menu.hidden = true;
-  if (modal && !modal.hidden) closeModal();
+  const submit = byId<HTMLButtonElement>('acctSubmit');
+  if (submit) submit.textContent = next ? '请稍候…' : activeTab === 'login' ? '登录' : '创建账号';
 }
 
-function renderMenu(): void {
-  if (!user || !menu) return;
-  menu.textContent = '';
-  const head = el('div', 'acct-menu-head');
-  head.append(el('div', 'acct-menu-email', user.email));
-  head.append(el('div', 'acct-menu-sub', user.provider === 'google' ? 'Google 登录' : '邮箱登录'));
-  menu.append(head);
-  const out = el('button', 'acct-menu-logout', '退出登录');
-  out.type = 'button';
-  out.addEventListener('click', () => {
-    void logout();
-  });
-  menu.append(out);
-  const adminLink = el('a', 'acct-menu-link', '管理后台（仅管理员）');
-  adminLink.href = '/admin';
-  menu.append(adminLink);
+function emailValue(): string {
+  return (byId<HTMLInputElement>('acctEmail')?.value ?? '').trim().toLowerCase();
 }
 
-async function logout(): Promise<void> {
-  await api('/api/auth/logout', {});
-  applyUser(null);
-  renderMenu();
+function passwordValue(): string {
+  return byId<HTMLInputElement>('acctPassword')?.value ?? '';
 }
 
-async function refreshMe(): Promise<void> {
-  try {
-    const { ok, data } = await api<{ user: PublicUser | null }>('/api/auth/me');
-    if (ok) applyUser(data?.user ?? null);
-  } catch {
-    // 忽略网络错误
-  }
+function updateSendButton(): void {
+  const btn = byId<HTMLButtonElement>('acctSendCode');
+  if (!btn) return;
+  const can = !busy && cooldown <= 0 && Boolean(emailValue()) && passwordValue().length >= 8 && activeTab === 'register';
+  btn.disabled = !can;
+  btn.textContent = cooldown > 0 ? `${cooldown}s 后重发` : codeSent ? '重新发送验证码' : '发送验证码';
 }
 
-async function loadConfig(): Promise<void> {
-  try {
-    const { ok, data } = await api<AuthConfig>('/api/auth/config');
-    if (ok && data) {
-      config = { googleClientId: data.googleClientId || '', kvReady: Boolean(data.kvReady) };
+function startCooldown(seconds: number): void {
+  cooldown = seconds;
+  updateSendButton();
+  if (cooldownTimer !== null) window.clearInterval(cooldownTimer);
+  cooldownTimer = window.setInterval(() => {
+    cooldown -= 1;
+    if (cooldown <= 0) {
+      cooldown = 0;
+      if (cooldownTimer !== null) window.clearInterval(cooldownTimer);
+      cooldownTimer = null;
     }
-  } catch {
-    // 忽略
+    updateSendButton();
+  }, 1000);
+}
+
+function switchTab(tab: Tab): void {
+  activeTab = tab;
+  codeSent = false;
+  setError('');
+  const isReg = tab === 'register';
+  for (const btn of document.querySelectorAll<HTMLButtonElement>('.acct-tab')) {
+    btn.classList.toggle('active', btn.dataset.tab === tab);
   }
+  setHidden(byId<HTMLElement>('acctConfirmRow'), !isReg);
+  setHidden(byId<HTMLElement>('acctCodeRow'), !isReg);
+  setHidden(byId<HTMLElement>('acctSendRow'), !isReg);
+  updateSendButton();
+  setBusy(false);
 }
 
 // ---------------- Google Identity Services ----------------
@@ -303,6 +259,7 @@ async function googleLogin(credential: string): Promise<void> {
       return;
     }
     applyUser(data.user);
+    openProfile();
   } catch {
     setError('网络错误，请稍后再试。');
   } finally {
@@ -390,7 +347,7 @@ async function submitForm(ev: SubmitEvent): Promise<void> {
         return;
       }
       applyUser(data.user);
-      renderMenu();
+      openProfile();
     } catch {
       setError('网络错误，请稍后再试。');
     } finally {
@@ -407,7 +364,7 @@ async function submitForm(ev: SubmitEvent): Promise<void> {
       return;
     }
     applyUser(data.user);
-    renderMenu();
+    openProfile();
   } catch {
     setError('网络错误，请稍后再试。');
   } finally {
@@ -415,9 +372,9 @@ async function submitForm(ev: SubmitEvent): Promise<void> {
   }
 }
 
-// ---------------- 弹窗 DOM ----------------
+// ---------------- 登录弹窗 DOM ----------------
 
-const MODAL_HTML = `
+const LOGIN_HTML = `
 <div class="acct-modal" id="acctModal" hidden>
   <div class="acct-dialog" role="dialog" aria-modal="true" aria-labelledby="acctTitle">
     <div class="acct-head">
@@ -448,16 +405,17 @@ const MODAL_HTML = `
       </label>
       <p class="acct-error" id="acctError" hidden></p>
       <button class="primary acct-submit" id="acctSubmit" type="submit">登录</button>
-      <p class="acct-note">登录后可在 AI 助手里查看积分与购买记录；账号仅用于登录与积分归属，不会读取你的设备数据。</p>
+      <p class="acct-note">登录后可在个人中心查看剩余积分与充值；账号仅用于登录与积分归属，不会读取你的设备数据。</p>
       <div class="acct-google" id="acctGoogle" hidden></div>
       <div class="acct-divider" id="acctDivider" hidden><span>或</span></div>
     </form>
   </div>
 </div>`;
 
-function openModal(tab: Tab): void {
-  if (!modal) return;
-  modal.hidden = false;
+function openLogin(tab: Tab): void {
+  if (!loginModal) return;
+  closeProfile();
+  loginModal.hidden = false;
   switchTab(tab);
   const pw = byId<HTMLInputElement>('acctPassword');
   if (pw) {
@@ -468,90 +426,247 @@ function openModal(tab: Tab): void {
   email?.focus();
 }
 
-function closeModal(): void {
-  if (modal) modal.hidden = true;
+function closeLogin(): void {
+  if (loginModal) loginModal.hidden = true;
   setError('');
 }
 
-function buildModal(): void {
-  if (modal) return;
+function buildLoginModal(): void {
+  if (loginModal) return;
   const host = el('div');
-  host.innerHTML = MODAL_HTML;
-  modal = host.firstElementChild as HTMLDivElement;
-  document.body.append(modal);
+  host.innerHTML = LOGIN_HTML;
+  loginModal = host.firstElementChild as HTMLDivElement;
+  document.body.append(loginModal);
 
-  modal.addEventListener('click', (ev) => {
-    if (ev.target === modal) closeModal();
+  loginModal.addEventListener('click', (ev) => {
+    if (ev.target === loginModal) closeLogin();
   });
-  const close = byId<HTMLButtonElement>('acctClose');
-  close?.addEventListener('click', closeModal);
-  const form = byId<HTMLFormElement>('acctForm');
-  form?.addEventListener('submit', (ev) => {
+  byId<HTMLButtonElement>('acctClose')?.addEventListener('click', closeLogin);
+  byId<HTMLFormElement>('acctForm')?.addEventListener('submit', (ev) => {
     void submitForm(ev);
   });
-  for (const btn of modal.querySelectorAll<HTMLButtonElement>('.acct-tab')) {
+  for (const btn of loginModal.querySelectorAll<HTMLButtonElement>('.acct-tab')) {
     btn.addEventListener('click', () => switchTab(btn.dataset.tab === 'register' ? 'register' : 'login'));
   }
-  const send = byId<HTMLButtonElement>('acctSendCode');
-  send?.addEventListener('click', () => {
+  byId<HTMLButtonElement>('acctSendCode')?.addEventListener('click', () => {
     void sendCode();
   });
-  for (const input of modal.querySelectorAll<HTMLInputElement>('input')) {
+  for (const input of loginModal.querySelectorAll<HTMLInputElement>('input')) {
     input.addEventListener('input', () => {
       setError('');
       updateSendButton();
     });
   }
-  document.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Escape' && modal && !modal.hidden) closeModal();
+}
+
+// ---------------- 个人中心弹窗 ----------------
+
+const PROFILE_HTML = `
+<div class="acct-modal" id="acctProfile" hidden>
+  <div class="acct-dialog acct-profile" role="dialog" aria-modal="true" aria-labelledby="profileTitle">
+    <div class="acct-head">
+      <span class="acct-title" id="profileTitle">个人中心</span>
+      <button id="profileClose" type="button" title="关闭（Esc）" aria-label="关闭">✕</button>
+    </div>
+    <div class="acct-profile-body">
+      <div class="acct-user">
+        <div class="acct-avatar" id="profileAvatar">?</div>
+        <div class="acct-user-info">
+          <div class="acct-user-name" id="profileName">—</div>
+          <div class="acct-user-mail" id="profileEmail">—</div>
+          <div class="acct-user-meta" id="profileMeta"></div>
+        </div>
+      </div>
+      <div class="acct-credits-card">
+        <div class="acct-credits-top">
+          <span class="acct-credits-label">云端 AI 剩余积分</span>
+          <button class="acct-link-btn" id="profileRefresh" type="button" title="刷新剩余积分">刷新</button>
+        </div>
+        <div class="acct-credits-num"><b id="profileCredits">—</b><span>积分</span></div>
+        <div class="acct-credits-note">每次向「WebHDC 云端」提问消耗 1 积分；一次提问中模型调用工具后的后续轮不重复扣费。</div>
+        <div class="acct-credits-actions">
+          <button class="primary" id="profileBuy" type="button">充值 / 购买积分</button>
+        </div>
+        <p class="acct-profile-status" id="profileStatus" hidden></p>
+      </div>
+      <div class="acct-profile-foot">
+        <p class="acct-note">积分与当前浏览器绑定（浏览器本地 clientId）：清除站点数据、换浏览器或换设备后，积分不会自动跟随账号迁移。</p>
+        <button id="profileLogout" type="button">退出登录</button>
+      </div>
+    </div>
+  </div>
+</div>`;
+
+function setProfileStatus(text: string, isError = false): void {
+  const p = byId<HTMLParagraphElement>('profileStatus');
+  if (!p) return;
+  p.textContent = text;
+  p.hidden = !text;
+  p.classList.toggle('err', isError);
+}
+
+function renderProfile(): void {
+  if (!user) return;
+  const name = user.name || user.email.split('@')[0];
+  const nameEl = byId<HTMLElement>('profileName');
+  const mailEl = byId<HTMLElement>('profileEmail');
+  const metaEl = byId<HTMLElement>('profileMeta');
+  const avatarEl = byId<HTMLElement>('profileAvatar');
+  if (nameEl) nameEl.textContent = name;
+  if (mailEl) mailEl.textContent = user.email;
+  const providerLabel = user.provider === 'google' ? 'Google 登录' : '邮箱登录';
+  const parts = [providerLabel, `注册于 ${fmtDate(user.createdAt)}`];
+  if (user.loginCount > 1) parts.push(`已登录 ${user.loginCount} 次`);
+  if (metaEl) metaEl.textContent = parts.join(' · ');
+  if (avatarEl) {
+    avatarEl.textContent = '';
+    if (user.picture && /^https:\/\//u.test(user.picture)) {
+      const img = document.createElement('img');
+      img.src = user.picture;
+      img.alt = '';
+      img.referrerPolicy = 'no-referrer';
+      img.addEventListener('error', () => {
+        avatarEl.textContent = name.slice(0, 1).toUpperCase();
+      });
+      avatarEl.append(img);
+    } else {
+      avatarEl.textContent = name.slice(0, 1).toUpperCase();
+    }
+  }
+}
+
+function setProfileCredits(n: number | null): void {
+  const elNode = byId<HTMLElement>('profileCredits');
+  if (elNode) elNode.textContent = n === null ? '—' : String(n);
+}
+
+async function refreshProfileCredits(): Promise<void> {
+  const n = await fetchCredits();
+  setProfileCredits(n);
+}
+
+function openProfile(): void {
+  if (!profileModal || !user) return;
+  closeLogin();
+  setProfileStatus('');
+  renderProfile();
+  profileModal.hidden = false;
+  setProfileCredits(null);
+  void refreshProfileCredits();
+  byId<HTMLButtonElement>('profileClose')?.focus();
+}
+
+function closeProfile(): void {
+  if (profileModal) profileModal.hidden = true;
+  setProfileStatus('');
+}
+
+async function buyCredits(): Promise<void> {
+  const btn = byId<HTMLButtonElement>('profileBuy');
+  if (!btn || buying) return;
+  buying = true;
+  btn.disabled = true;
+  const prev = btn.textContent;
+  btn.textContent = '正在创建支付…';
+  setProfileStatus('');
+  const r = await startCheckout();
+  buying = false;
+  btn.disabled = false;
+  btn.textContent = prev;
+  if (r.url) {
+    window.open(r.url, '_blank', 'noopener,noreferrer');
+    setProfileStatus('已在新标签页打开 Stripe 支付页面。支付完成后回到本页，余额会自动刷新；如未刷新请点「刷新」。');
+  } else {
+    setProfileStatus(r.error ?? '支付暂不可用，请稍后再试。', true);
+  }
+}
+
+async function logout(): Promise<void> {
+  await api('/api/auth/logout', {});
+  applyUser(null);
+}
+
+function buildProfileModal(): void {
+  if (profileModal) return;
+  const host = el('div');
+  host.innerHTML = PROFILE_HTML;
+  profileModal = host.firstElementChild as HTMLDivElement;
+  document.body.append(profileModal);
+
+  profileModal.addEventListener('click', (ev) => {
+    if (ev.target === profileModal) closeProfile();
+  });
+  byId<HTMLButtonElement>('profileClose')?.addEventListener('click', closeProfile);
+  byId<HTMLButtonElement>('profileRefresh')?.addEventListener('click', () => {
+    void refreshProfileCredits();
+  });
+  byId<HTMLButtonElement>('profileBuy')?.addEventListener('click', () => {
+    void buyCredits();
+  });
+  byId<HTMLButtonElement>('profileLogout')?.addEventListener('click', () => {
+    void logout();
   });
 }
 
-function buildMenu(): void {
-  if (menu) return;
-  menu = el('div', 'acct-menu');
-  menu.hidden = true;
-  document.body.append(menu);
-  document.addEventListener('click', (ev) => {
-    const btn = byId<HTMLButtonElement>('btnAccount');
-    const target = ev.target as Node;
-    if (menu && !menu.hidden && !menu.contains(target) && target !== btn && !btn?.contains(target)) {
-      menu.hidden = true;
-    }
-  });
-  window.addEventListener('resize', () => {
-    if (menu && !menu.hidden) {
-      menu.hidden = true;
-    }
-  });
-}
+// ---------------- 状态同步 ----------------
 
-function positionMenu(): void {
+function applyUser(next: PublicUser | null): void {
+  user = next;
   const btn = byId<HTMLButtonElement>('btnAccount');
-  if (!btn || !menu) return;
-  const rect = btn.getBoundingClientRect();
-  menu.style.top = `${Math.round(rect.bottom + 8)}px`;
-  const width = 240;
-  const left = Math.min(window.innerWidth - width - 12, Math.max(12, Math.round(rect.right - width)));
-  menu.style.left = `${left}px`;
+  const label = byId<HTMLSpanElement>('acctLabel');
+  if (label) {
+    label.textContent = user ? (user.name || user.email.split('@')[0]) : '登录';
+  }
+  if (btn) {
+    btn.classList.toggle('on', Boolean(user));
+    btn.title = user ? '个人中心' : '登录 / 注册';
+  }
+  if (!user) {
+    closeProfile();
+  } else if (loginModal && !loginModal.hidden) {
+    closeLogin();
+  }
+}
+
+async function refreshMe(): Promise<void> {
+  try {
+    const { ok, data } = await api<{ user: PublicUser | null }>('/api/auth/me');
+    if (ok) applyUser(data?.user ?? null);
+  } catch {
+    // 忽略网络错误
+  }
+}
+
+async function loadConfig(): Promise<void> {
+  try {
+    const { ok, data } = await api<AuthConfig>('/api/auth/config');
+    if (ok && data) {
+      config = { googleClientId: data.googleClientId || '', kvReady: Boolean(data.kvReady) };
+    }
+  } catch {
+    // 忽略
+  }
 }
 
 export async function initAccount(): Promise<void> {
   if (!byId<HTMLButtonElement>('btnAccount')) return;
-  buildModal();
-  buildMenu();
+  buildLoginModal();
+  buildProfileModal();
 
-  const btn = byId<HTMLButtonElement>('btnAccount');
-  btn?.addEventListener('click', () => {
-    if (user) {
-      renderMenu();
-      if (menu) {
-        menu.hidden = !menu.hidden;
-        if (!menu.hidden) positionMenu();
-      }
-      return;
-    }
-    openModal('login');
+  byId<HTMLButtonElement>('btnAccount')?.addEventListener('click', () => {
+    if (user) openProfile();
+    else openLogin('login');
+  });
+
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key !== 'Escape') return;
+    if (loginModal && !loginModal.hidden) closeLogin();
+    if (profileModal && !profileModal.hidden) closeProfile();
+  });
+
+  onCredits((n) => setProfileCredits(n));
+  window.addEventListener('focus', () => {
+    if (profileModal && !profileModal.hidden) void refreshProfileCredits();
   });
 
   await Promise.all([loadConfig(), refreshMe()]);

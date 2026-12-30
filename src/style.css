@@ -1257,16 +1257,6 @@ html[data-theme="light"] .ai-modal { background: rgba(23, 35, 60, .34); }
 /* ---------------- 账户菜单（登录 / 注册） ---------------- */
 #btnAccount.on { border-color: var(--accent-line); color: var(--fg); }
 #acctLabel { max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.acct-menu { position: fixed; z-index: 110; width: 240px; display: flex; flex-direction: column; gap: 8px;
-  padding: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-2); }
-.acct-menu[hidden] { display: none; }
-.acct-menu-head { display: flex; flex-direction: column; gap: 2px; padding: 2px 4px 6px; border-bottom: 1px solid var(--line-soft); }
-.acct-menu-email { font-size: 12.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.acct-menu-sub { font-size: 11px; color: var(--fg-faint); }
-.acct-menu-logout { justify-content: flex-start; }
-.acct-menu-link { font-size: 11.5px; color: var(--fg-faint); padding: 2px 4px; text-decoration: none; }
-.acct-menu-link:hover { color: var(--fg-dim); text-decoration: underline; }
 .acct-modal { position: fixed; inset: 0; z-index: 120; display: flex; align-items: center; justify-content: center; padding: 20px;
   background: rgba(4, 7, 12, .62); backdrop-filter: blur(4px); }
 .acct-modal[hidden] { display: none; }
@@ -1305,3 +1295,35 @@ html[data-theme="light"] .acct-modal { background: rgba(23, 35, 60, .34); }
 .ai-credits b { color: var(--fg); font: 700 13px/1 var(--mono); }
 .ai-credit-note { font-size: 11px; color: var(--fg-faint); line-height: 1.45; flex: 1 1 100%; }
 .ai-credit-bar button { height: 28px; font-size: 12px; }
+
+/* ---------------- 个人中心弹窗 ---------------- */
+.acct-profile { width: min(440px, 100%); }
+.acct-profile-body { display: flex; flex-direction: column; gap: 14px; padding: 14px; }
+.acct-user { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.acct-avatar { flex: 0 0 auto; width: 48px; height: 48px; border-radius: 50%; overflow: hidden;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: linear-gradient(135deg, var(--accent), #7a5cff); color: #fff; font: 700 19px/1 var(--sans); }
+.acct-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.acct-user-info { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.acct-user-name { font: 600 14.5px/1.3 var(--sans); color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acct-user-mail { font-size: 12px; color: var(--fg-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acct-user-meta { font-size: 11px; color: var(--fg-faint); }
+.acct-credits-card { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px;
+  background: var(--surface-3); border: 1px solid var(--line); border-radius: 12px; }
+.acct-credits-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.acct-credits-label { font-size: 12px; color: var(--fg-dim); }
+.acct-link-btn { height: 22px; padding: 0 6px; font-size: 11.5px; color: var(--fg-dim); background: transparent; border-color: transparent; }
+.acct-link-btn:hover:not(:disabled) { color: var(--fg); border-color: var(--line); }
+.acct-credits-num { display: flex; align-items: baseline; gap: 6px; }
+.acct-credits-num b { font: 700 30px/1 var(--mono); color: var(--fg); letter-spacing: -.5px; }
+.acct-credits-num span { font-size: 12px; color: var(--fg-faint); }
+.acct-credits-note { font-size: 11px; line-height: 1.5; color: var(--fg-faint); }
+.acct-credits-actions { display: flex; align-items: center; gap: 10px; margin-top: 2px; }
+.acct-credits-actions .primary { flex: 1; height: 36px; font-weight: 600; }
+.acct-profile-status { margin: 0; font-size: 11.5px; line-height: 1.5; color: var(--fg-dim); }
+.acct-profile-status[hidden] { display: none; }
+.acct-profile-status.err { color: var(--danger-ink); }
+.acct-profile-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.acct-profile-foot .acct-note { flex: 1; }
+.acct-profile-foot button { flex: 0 0 auto; height: 30px; font-size: 12px; color: var(--fg-dim); }
+.acct-profile-foot button:hover { color: var(--danger-ink); border-color: var(--danger-line); }

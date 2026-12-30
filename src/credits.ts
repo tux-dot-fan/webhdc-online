@@ -64,7 +64,12 @@ export async function startCheckout(): Promise<CheckoutResult> {
     const data = (await res.json().catch(() => ({}))) as { url?: string; error?: { message?: string } | string };
     if (!res.ok || !data.url) {
       const msg = typeof data.error === 'string' ? data.error : data.error?.message;
-      return { error: msg ?? `无法创建支付会话（HTTP ${res.status}）` };
+      const zh: Record<string, string> = {
+        'Payments are not configured yet.': '充值暂未开放（支付渠道尚未配置），请稍后再试。',
+        'Could not create checkout session.': '创建支付会话失败，请稍后再试。',
+        'Hosted Agent KV namespace is not bound.': '服务端存储未配置，请稍后再试。',
+      };
+      return { error: msg ? (zh[msg] ?? msg) : `无法创建支付会话（HTTP ${res.status}）` };
     }
     return { url: data.url };
   } catch (e) {
