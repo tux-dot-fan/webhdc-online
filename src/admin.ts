@@ -130,6 +130,16 @@ function fillConfig(cfg: AdminConfig): void {
     const value = (cfg as unknown as Record<string, unknown>)[key];
     node.value = value === undefined || value === null ? '' : String(value);
   }
+  const payStatus = document.getElementById('payStatus');
+  if (payStatus) {
+    const item = (ok: boolean, label: string): string => `${ok ? '✅' : '❌'} ${label}`;
+    const inv = item(Boolean(cfg.stripeSecretKey), 'Stripe Secret Key') + ' · '
+      + item(Boolean(cfg.stripePriceId), 'Stripe Price ID') + ' · '
+      + item(Boolean(cfg.stripeWebhookSecret), 'Webhook Signing Secret') + ' · '
+      + item(Boolean(cfg.checkoutUrl), '外部支付链接（可选）');
+    const ready = Boolean(cfg.stripeSecretKey && cfg.stripePriceId) || Boolean(cfg.checkoutUrl);
+    payStatus.textContent = `当前配置：${inv} ｜ 充值${ready ? '可用' : '不可用（需要 Secret Key + Price ID，或外部支付链接）'}`;
+  }
 }
 
 async function loadConfig(): Promise<boolean> {

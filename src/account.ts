@@ -1,8 +1,6 @@
-// 顶栏账户入口：未登录 → 登录/注册弹窗；已登录 → 个人中心（资料 + 剩余积分 + 充值入口）
+// 顶栏账户入口：未登录 → 登录/注册弹窗；已登录 → 下拉菜单（个人中心链接 /account、退出登录）
 // 后端接口：/api/auth/{config,me,request-code,register,login,logout,google}（见 worker/api.ts）
-// 积分接口：/api/agent/credits、/api/agent/checkout（见 src/credits.ts）
-
-import { fetchCredits, onCredits, startCheckout } from './credits';
+// 个人中心是独立页面（account.html + src/account-page.ts → /account）
 
 export interface PublicUser {
   id: string;
@@ -30,10 +28,9 @@ let cooldownTimer: number | null = null;
 let codeSent = false;
 let busy = false;
 let googleRendered = false;
-let buying = false;
 
 let loginModal: HTMLDivElement | null = null;
-let profileModal: HTMLDivElement | null = null;
+let menu: HTMLDivElement | null = null;
 
 function byId<T extends HTMLElement>(id: string): T | null {
   return document.getElementById(id) as T | null;
@@ -48,14 +45,6 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, t
 
 function setHidden(node: HTMLElement | null, hidden: boolean): void {
   if (node) node.hidden = hidden;
-}
-
-function fmtDate(iso: string): string {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '—';
-  const pad = (n: number): string => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
 // ---------------- 通用 API ----------------
@@ -114,6 +103,14 @@ function errorText(data: unknown, status: number): string {
     return raw;
   }
   return `请求失败（HTTP ${status}）`;
+}
+
+/** 登录成功后的跳转：支持 ?next=/account（只允许站内路径） */
+function redirectNext(): void {
+  const next = new URLSearchParams(location.search).get('next') ?? '';
+  if (next.startsWith('/') && !next.startsWith('//')) {
+    location.assign(next);
+  }
 }
 
 // ---------------- 登录 / 注册弹窗 ----------------
@@ -259,7 +256,7 @@ async function googleLogin(credential: string): Promise<void> {
       return;
     }
     applyUser(data.user);
-    openProfile();
+    redirectNext();
   } catch {
     setError('网络错误，请稍后再试。');
   } finally {
@@ -347,7 +344,7 @@ async function submitForm(ev: SubmitEvent): Promise<void> {
         return;
       }
       applyUser(data.user);
-      openProfile();
+      redirectNext();
     } catch {
       setError('网络错误，请稍后再试。');
     } finally {
@@ -364,7 +361,7 @@ async function submitForm(ev: SubmitEvent): Promise<void> {
       return;
     }
     applyUser(data.user);
-    openProfile();
+    redirectNext();
   } catch {
     setError('网络错误，请稍后再试。');
   } finally {
@@ -414,7 +411,7 @@ const LOGIN_HTML = `
 
 function openLogin(tab: Tab): void {
   if (!loginModal) return;
-  closeProfile();
+  closeMenu();
   loginModal.hidden = false;
   switchTab(tab);
   const pw = byId<HTMLInputElement>('acctPassword');
@@ -459,126 +456,41 @@ function buildLoginModal(): void {
   }
 }
 
-// ---------------- 个人中心弹窗 ----------------
+// ---------------- 已登录下拉菜单 ----------------
 
-const PROFILE_HTML = `
-<div class="acct-modal" id="acctProfile" hidden>
-  <div class="acct-dialog acct-profile" role="dialog" aria-modal="true" aria-labelledby="profileTitle">
-    <div class="acct-head">
-      <span class="acct-title" id="profileTitle">个人中心</span>
-      <button id="profileClose" type="button" title="关闭（Esc）" aria-label="关闭">✕</button>
-    </div>
-    <div class="acct-profile-body">
-      <div class="acct-user">
-        <div class="acct-avatar" id="profileAvatar">?</div>
-        <div class="acct-user-info">
-          <div class="acct-user-name" id="profileName">—</div>
-          <div class="acct-user-mail" id="profileEmail">—</div>
-          <div class="acct-user-meta" id="profileMeta"></div>
-        </div>
-      </div>
-      <div class="acct-credits-card">
-        <div class="acct-credits-top">
-          <span class="acct-credits-label">云端 AI 剩余积分</span>
-          <button class="acct-link-btn" id="profileRefresh" type="button" title="刷新剩余积分">刷新</button>
-        </div>
-        <div class="acct-credits-num"><b id="profileCredits">—</b><span>积分</span></div>
-        <div class="acct-credits-note">每次向「WebHDC 云端」提问消耗 1 积分；一次提问中模型调用工具后的后续轮不重复扣费。</div>
-        <div class="acct-credits-actions">
-          <button class="primary" id="profileBuy" type="button">充值 / 购买积分</button>
-        </div>
-        <p class="acct-profile-status" id="profileStatus" hidden></p>
-      </div>
-      <div class="acct-profile-foot">
-        <p class="acct-note">积分与当前浏览器绑定（浏览器本地 clientId）：清除站点数据、换浏览器或换设备后，积分不会自动跟随账号迁移。</p>
-        <button id="profileLogout" type="button">退出登录</button>
-      </div>
-    </div>
-  </div>
-</div>`;
-
-function setProfileStatus(text: string, isError = false): void {
-  const p = byId<HTMLParagraphElement>('profileStatus');
-  if (!p) return;
-  p.textContent = text;
-  p.hidden = !text;
-  p.classList.toggle('err', isError);
+function closeMenu(): void {
+  if (menu) menu.hidden = true;
 }
 
-function renderProfile(): void {
-  if (!user) return;
-  const name = user.name || user.email.split('@')[0];
-  const nameEl = byId<HTMLElement>('profileName');
-  const mailEl = byId<HTMLElement>('profileEmail');
-  const metaEl = byId<HTMLElement>('profileMeta');
-  const avatarEl = byId<HTMLElement>('profileAvatar');
-  if (nameEl) nameEl.textContent = name;
-  if (mailEl) mailEl.textContent = user.email;
-  const providerLabel = user.provider === 'google' ? 'Google 登录' : '邮箱登录';
-  const parts = [providerLabel, `注册于 ${fmtDate(user.createdAt)}`];
-  if (user.loginCount > 1) parts.push(`已登录 ${user.loginCount} 次`);
-  if (metaEl) metaEl.textContent = parts.join(' · ');
-  if (avatarEl) {
-    avatarEl.textContent = '';
-    if (user.picture && /^https:\/\//u.test(user.picture)) {
-      const img = document.createElement('img');
-      img.src = user.picture;
-      img.alt = '';
-      img.referrerPolicy = 'no-referrer';
-      img.addEventListener('error', () => {
-        avatarEl.textContent = name.slice(0, 1).toUpperCase();
-      });
-      avatarEl.append(img);
-    } else {
-      avatarEl.textContent = name.slice(0, 1).toUpperCase();
-    }
-  }
+function positionMenu(): void {
+  const btn = byId<HTMLButtonElement>('btnAccount');
+  if (!btn || !menu) return;
+  const rect = btn.getBoundingClientRect();
+  menu.style.top = `${Math.round(rect.bottom + 8)}px`;
+  const width = 240;
+  const left = Math.min(window.innerWidth - width - 12, Math.max(12, Math.round(rect.right - width)));
+  menu.style.left = `${left}px`;
 }
 
-function setProfileCredits(n: number | null): void {
-  const elNode = byId<HTMLElement>('profileCredits');
-  if (elNode) elNode.textContent = n === null ? '—' : String(n);
-}
+function renderMenu(): void {
+  if (!menu || !user) return;
+  menu.textContent = '';
+  const head = el('div', 'acct-menu-head');
+  head.append(el('div', 'acct-menu-email', user.email));
+  head.append(el('div', 'acct-menu-sub', user.provider === 'google' ? 'Google 登录' : '邮箱登录'));
+  menu.append(head);
 
-async function refreshProfileCredits(): Promise<void> {
-  const n = await fetchCredits();
-  setProfileCredits(n);
-}
+  const profileLink = el('a', 'acct-menu-item', '个人中心');
+  profileLink.href = '/account';
+  profileLink.append(el('span', 'acct-menu-arrow', '→'));
+  menu.append(profileLink);
 
-function openProfile(): void {
-  if (!profileModal || !user) return;
-  closeLogin();
-  setProfileStatus('');
-  renderProfile();
-  profileModal.hidden = false;
-  setProfileCredits(null);
-  void refreshProfileCredits();
-  byId<HTMLButtonElement>('profileClose')?.focus();
-}
-
-function closeProfile(): void {
-  if (profileModal) profileModal.hidden = true;
-  setProfileStatus('');
-}
-
-async function buyCredits(): Promise<void> {
-  const btn = byId<HTMLButtonElement>('profileBuy');
-  if (!btn || buying) return;
-  buying = true;
-  btn.disabled = true;
-  const prev = btn.textContent;
-  btn.textContent = '正在创建支付…';
-  setProfileStatus('');
-  const r = await startCheckout();
-  buying = false;
-  btn.disabled = false;
-  btn.textContent = prev;
-  if (r.url) {
-    window.open(r.url, '_blank', 'noopener,noreferrer');
-    setProfileStatus('已在新标签页打开 Stripe 支付页面。支付完成后回到本页，余额会自动刷新；如未刷新请点「刷新」。');
-  } else {
-    setProfileStatus(r.error ?? '支付暂不可用，请稍后再试。', true);
-  }
+  const out = el('button', 'acct-menu-item acct-menu-logout', '退出登录');
+  out.type = 'button';
+  out.addEventListener('click', () => {
+    void logout();
+  });
+  menu.append(out);
 }
 
 async function logout(): Promise<void> {
@@ -586,25 +498,17 @@ async function logout(): Promise<void> {
   applyUser(null);
 }
 
-function buildProfileModal(): void {
-  if (profileModal) return;
-  const host = el('div');
-  host.innerHTML = PROFILE_HTML;
-  profileModal = host.firstElementChild as HTMLDivElement;
-  document.body.append(profileModal);
-
-  profileModal.addEventListener('click', (ev) => {
-    if (ev.target === profileModal) closeProfile();
-  });
-  byId<HTMLButtonElement>('profileClose')?.addEventListener('click', closeProfile);
-  byId<HTMLButtonElement>('profileRefresh')?.addEventListener('click', () => {
-    void refreshProfileCredits();
-  });
-  byId<HTMLButtonElement>('profileBuy')?.addEventListener('click', () => {
-    void buyCredits();
-  });
-  byId<HTMLButtonElement>('profileLogout')?.addEventListener('click', () => {
-    void logout();
+function buildMenu(): void {
+  if (menu) return;
+  menu = el('div', 'acct-menu');
+  menu.hidden = true;
+  document.body.append(menu);
+  document.addEventListener('click', (ev) => {
+    const btn = byId<HTMLButtonElement>('btnAccount');
+    const target = ev.target as Node;
+    if (menu && !menu.hidden && !menu.contains(target) && target !== btn && !btn?.contains(target)) {
+      closeMenu();
+    }
   });
 }
 
@@ -621,11 +525,8 @@ function applyUser(next: PublicUser | null): void {
     btn.classList.toggle('on', Boolean(user));
     btn.title = user ? '个人中心' : '登录 / 注册';
   }
-  if (!user) {
-    closeProfile();
-  } else if (loginModal && !loginModal.hidden) {
-    closeLogin();
-  }
+  closeMenu();
+  if (user && loginModal && !loginModal.hidden) closeLogin();
 }
 
 async function refreshMe(): Promise<void> {
@@ -651,24 +552,35 @@ async function loadConfig(): Promise<void> {
 export async function initAccount(): Promise<void> {
   if (!byId<HTMLButtonElement>('btnAccount')) return;
   buildLoginModal();
-  buildProfileModal();
+  buildMenu();
 
   byId<HTMLButtonElement>('btnAccount')?.addEventListener('click', () => {
-    if (user) openProfile();
-    else openLogin('login');
+    if (!user) {
+      openLogin('login');
+      return;
+    }
+    renderMenu();
+    if (menu) {
+      menu.hidden = !menu.hidden;
+      if (!menu.hidden) positionMenu();
+    }
   });
 
   document.addEventListener('keydown', (ev) => {
     if (ev.key !== 'Escape') return;
     if (loginModal && !loginModal.hidden) closeLogin();
-    if (profileModal && !profileModal.hidden) closeProfile();
+    closeMenu();
   });
-
-  onCredits((n) => setProfileCredits(n));
-  window.addEventListener('focus', () => {
-    if (profileModal && !profileModal.hidden) void refreshProfileCredits();
-  });
+  window.addEventListener('resize', closeMenu);
 
   await Promise.all([loadConfig(), refreshMe()]);
   applyUser(user);
+
+  const params = new URLSearchParams(location.search);
+  if (params.get('login') === '1' && !user) {
+    params.delete('login');
+    const qs = params.toString();
+    history.replaceState(null, '', `${location.pathname}${qs ? `?${qs}` : ''}${location.hash}`);
+    openLogin('login');
+  }
 }

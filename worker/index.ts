@@ -42,12 +42,20 @@ export default {
       headers.set(name, value);
     }
 
-    if (url.pathname === '/' || url.pathname === '/admin' || url.pathname === '/admin/' || url.pathname.endsWith('.html')) {
-      // 单文件应用 / 指南页 / 管理后台：每次都拿最新版（用户刷新即可看到更新）
+    if (
+      url.pathname === '/' ||
+      url.pathname === '/admin' || url.pathname === '/admin/' ||
+      url.pathname === '/account' || url.pathname === '/account/' ||
+      url.pathname.endsWith('.html')
+    ) {
+      // 单文件应用 / 指南页 / 管理后台 / 个人中心：每次都拿最新版（用户刷新即可看到更新）
       headers.set('cache-control', 'no-cache');
     }
-    if (url.pathname === '/admin' || url.pathname === '/admin/' || url.pathname === '/admin.html') {
-      // 管理后台不进搜索引擎索引
+    if (
+      url.pathname === '/admin' || url.pathname === '/admin/' || url.pathname === '/admin.html' ||
+      url.pathname === '/account' || url.pathname === '/account/' || url.pathname === '/account.html'
+    ) {
+      // 管理后台与个人中心不进搜索引擎索引
       headers.set('x-robots-tag', 'noindex, nofollow');
     } else if (url.pathname.endsWith('.hap')) {
       // 投屏组件：下载用，字节固定可短缓存

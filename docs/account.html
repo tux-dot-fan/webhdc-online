@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>个人中心 · WebHDC</title>
+  <meta name="theme-color" content="#080b11" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#f6f7fb" media="(prefers-color-scheme: light)" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <style>
+    :root {
+      --bg: #f6f7fb; --panel: #ffffff; --panel-2: #f1f3f9; --fg: #131a26; --fg-dim: #475268;
+      --fg-faint: #6b768c; --line: #e2e6ef; --accent: #3b6ff5; --accent-2: #7a5cff;
+      --accent-soft: #e9efff; --danger: #d92d20; --ok: #15803d;
+      --inset: #f4f6fb;
+      --shadow: 0 1px 2px rgba(15,23,42,.04), 0 8px 24px rgba(15,23,42,.06);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #080b11; --panel: #0f131c; --panel-2: #131927; --fg: #e6e9f2; --fg-dim: #a7b0c0;
+        --fg-faint: #7c8698; --line: #1d2433; --accent: #6aa1ff; --accent-2: #9b7dff;
+        --accent-soft: rgba(91,155,255,.14); --danger: #f87171; --ok: #4ade80;
+        --inset: #0c111b;
+        --shadow: 0 1px 2px rgba(0,0,0,.3), 0 12px 32px rgba(0,0,0,.35);
+      }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--fg);
+      font: 14px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+      -webkit-font-smoothing: antialiased; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 56px; padding: 0 18px;
+      background: var(--panel); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+    .brand { display: inline-flex; align-items: center; gap: 9px; font-weight: 700; font-size: 15px; color: var(--fg); }
+    .brand:hover { text-decoration: none; }
+    .brand svg { width: 26px; height: 26px; border-radius: 7px; }
+    .brand small { font-weight: 500; font-size: 11.5px; color: var(--fg-faint); margin-left: 4px; }
+    .head-links { display: flex; align-items: center; gap: 14px; font-size: 13px; }
+    .head-links a { color: var(--fg-dim); }
+    .wrap { max-width: 520px; margin: 0 auto; padding: 28px 18px 48px; }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 20px; box-shadow: var(--shadow); }
+    .card[hidden], .loading[hidden], .empty[hidden] { display: none; }
+    .loading { color: var(--fg-faint); text-align: center; padding: 40px 0; }
+    .empty h1 { margin: 0 0 6px; font-size: 19px; }
+    .empty p { margin: 0 0 16px; color: var(--fg-dim); font-size: 13px; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 16px;
+      border-radius: 9px; border: 1px solid var(--line); background: var(--panel-2); color: var(--fg);
+      font: 500 13px/1 inherit; cursor: pointer; text-decoration: none; }
+    .btn:hover { text-decoration: none; border-color: var(--accent); }
+    .btn:disabled { opacity: .55; cursor: not-allowed; }
+    .btn.primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); border-color: transparent; color: #fff; font-weight: 600; }
+    .btn.primary:hover { filter: brightness(1.06); }
+    .btn.ghost { background: transparent; }
+    .user { display: flex; align-items: center; gap: 14px; min-width: 0; }
+    .avatar { flex: 0 0 auto; width: 56px; height: 56px; border-radius: 50%; overflow: hidden;
+      display: inline-flex; align-items: center; justify-content: center;
+      background: linear-gradient(135deg, var(--accent), #7a5cff); color: #fff; font: 700 22px/1 inherit; }
+    .avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .user-info { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+    .user-name { font-weight: 600; font-size: 17px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .user-mail { font-size: 12.5px; color: var(--fg-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .user-meta { font-size: 11.5px; color: var(--fg-faint); }
+    .credits { margin-top: 18px; display: flex; flex-direction: column; gap: 10px; padding: 16px;
+      background: var(--panel-2); border: 1px solid var(--line); border-radius: 13px; }
+    .credits-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .credits-label { font-size: 12.5px; color: var(--fg-dim); }
+    .link-btn { height: 24px; padding: 0 8px; border-radius: 6px; border: 1px solid transparent; background: transparent;
+      color: var(--fg-dim); font: 12px/1 inherit; cursor: pointer; }
+    .link-btn:hover:not(:disabled) { color: var(--fg); border-color: var(--line); }
+    .credits-num { display: flex; align-items: baseline; gap: 6px; }
+    .credits-num b { font: 700 36px/1 var(--mono); letter-spacing: -.5px; }
+    .credits-num span { font-size: 12.5px; color: var(--fg-faint); }
+    .credits-note { font-size: 11.5px; line-height: 1.55; color: var(--fg-faint); }
+    .credits-actions { display: flex; gap: 10px; margin-top: 4px; }
+    .credits-actions .btn { flex: 1; height: 40px; font-size: 14px; }
+    .status { margin: 0; font-size: 12px; line-height: 1.5; color: var(--fg-dim); }
+    .status[hidden] { display: none; }
+    .status.err { color: var(--danger); }
+    .foot { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line);
+      display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; }
+    .foot p { margin: 0; flex: 1; font-size: 11px; line-height: 1.55; color: var(--fg-faint); }
+    .foot .btn { flex: 0 0 auto; height: 32px; font-size: 12.5px; color: var(--fg-dim); }
+    .foot .btn:hover { color: var(--danger); border-color: var(--danger); }
+    @media (max-width: 480px) {
+      .wrap { padding: 18px 12px 36px; }
+      .foot { flex-direction: column; align-items: stretch; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <a class="brand" href="/">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b9bff"/><stop offset="1" stop-color="#7a5cff"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#bg)"/><path d="M51 32 41.5 48.5H22.5L13 32l9.5-16.5h19Z" fill="none" stroke="#fff" stroke-width="4.5" stroke-linejoin="round"/></svg>
+      WebHDC <small>个人中心</small>
+    </a>
+    <div class="head-links"><a href="/">← 返回 WebHDC</a></div>
+  </header>
+
+  <div class="wrap">
+    <div class="loading" id="loading">加载中…</div>
+
+    <div class="card empty" id="notLogged" hidden>
+      <h1>尚未登录</h1>
+      <p>登录后可以查看剩余 AI 积分、充值购买积分，并管理你的账号。</p>
+      <a class="btn primary" href="/?login=1&amp;next=/account">去登录 / 注册</a>
+    </div>
+
+    <div class="card" id="profile" hidden>
+      <div class="user">
+        <div class="avatar" id="avatar">?</div>
+        <div class="user-info">
+          <div class="user-name" id="name">—</div>
+          <div class="user-mail" id="email">—</div>
+          <div class="user-meta" id="meta"></div>
+        </div>
+      </div>
+
+      <div class="credits">
+        <div class="credits-top">
+          <span class="credits-label">云端 AI 剩余积分</span>
+          <button class="link-btn" id="refresh" type="button" title="刷新剩余积分">刷新</button>
+        </div>
+        <div class="credits-num"><b id="credits">—</b><span>积分</span></div>
+        <div class="credits-note">每次向「WebHDC 云端」提问消耗 1 积分；一次提问中模型调用工具后的后续轮不重复扣费。</div>
+        <div class="credits-actions">
+          <button class="btn primary" id="buy" type="button">充值 / 购买积分</button>
+        </div>
+        <p class="status" id="status" hidden></p>
+      </div>
+
+      <div class="foot">
+        <p>积分与当前浏览器绑定（浏览器本地 clientId）：清除站点数据、换浏览器或换设备后，积分不会自动跟随账号迁移。</p>
+        <button class="btn ghost" id="logout" type="button">退出登录</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+"use strict";(()=>{var m="webhdc.agent.clientId",f="webhdc:credits";function g(){try{let t=localStorage.getItem(m);return t||(t=typeof crypto.randomUUID=="function"?crypto.randomUUID():`c-${Date.now()}-${Math.random().toString(36).slice(2)}`,localStorage.setItem(m,t)),t}catch{return`c-${Date.now()}-${Math.random().toString(36).slice(2)}`}}function y(t){Number.isFinite(t)&&window.dispatchEvent(new CustomEvent(f,{detail:Math.max(0,Math.floor(t))}))}function p(t){window.addEventListener(f,e=>{let n=e.detail;typeof n=="number"&&t(n)})}async function h(){try{let t=await fetch(`/api/agent/credits?clientId=${encodeURIComponent(g())}`);if(!t.ok)return null;let e=await t.json();return typeof e.credits=="number"?(y(e.credits),e.credits):null}catch{return null}}async function C(){try{let t=await fetch("/api/agent/checkout",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({clientId:g(),locale:"zh-CN"})}),e=await t.json().catch(()=>({}));if(!t.ok||!e.url){let n=typeof e.error=="string"?e.error:e.error?.message;return{error:n?{"Payments are not configured yet.":"\u5145\u503C\u6682\u672A\u5F00\u653E\uFF08\u652F\u4ED8\u6E20\u9053\u5C1A\u672A\u914D\u7F6E\uFF09\uFF0C\u8BF7\u7A0D\u540E\u518D\u8BD5\u3002","Could not create checkout session.":"\u521B\u5EFA\u652F\u4ED8\u4F1A\u8BDD\u5931\u8D25\uFF0C\u8BF7\u7A0D\u540E\u518D\u8BD5\u3002","Hosted Agent KV namespace is not bound.":"\u670D\u52A1\u7AEF\u5B58\u50A8\u672A\u914D\u7F6E\uFF0C\u8BF7\u7A0D\u540E\u518D\u8BD5\u3002"}[n]??n:`\u65E0\u6CD5\u521B\u5EFA\u652F\u4ED8\u4F1A\u8BDD\uFF08HTTP ${t.status}\uFF09`}}return{url:e.url}}catch(t){return{error:t instanceof Error?t.message:"\u7F51\u7EDC\u9519\u8BEF"}}}var l=!1;function o(t){return document.getElementById(t)}function b(t){if(!t)return"\u2014";let e=new Date(t);if(Number.isNaN(e.getTime()))return"\u2014";let n=r=>String(r).padStart(2,"0");return`${e.getFullYear()}-${n(e.getMonth()+1)}-${n(e.getDate())}`}function a(t,e=!1){let n=o("status");n&&(n.textContent=t,n.hidden=!t,n.classList.toggle("err",e))}function E(t){let e=o("credits");e&&(e.textContent=t===null?"\u2014":String(t))}async function d(){let t=await h();E(t)}function v(t){let e=t.name||t.email.split("@")[0],n=o("name"),r=o("email"),c=o("meta"),i=o("avatar");n&&(n.textContent=e),r&&(r.textContent=t.email);let u=[t.provider==="google"?"Google \u767B\u5F55":"\u90AE\u7BB1\u767B\u5F55",`\u6CE8\u518C\u4E8E ${b(t.createdAt)}`];if(t.loginCount>1&&u.push(`\u5DF2\u767B\u5F55 ${t.loginCount} \u6B21`),c&&(c.textContent=u.join(" \xB7 ")),i)if(i.textContent="",t.picture&&/^https:\/\//u.test(t.picture)){let s=document.createElement("img");s.src=t.picture,s.alt="",s.referrerPolicy="no-referrer",s.addEventListener("error",()=>{i.textContent=e.slice(0,1).toUpperCase()}),i.append(s)}else i.textContent=e.slice(0,1).toUpperCase()}async function L(){let t=o("buy");if(!t||l)return;l=!0,t.disabled=!0;let e=t.textContent;t.textContent="\u6B63\u5728\u521B\u5EFA\u652F\u4ED8\u2026",a("");let n=await C();l=!1,t.disabled=!1,t.textContent=e,n.url?(window.open(n.url,"_blank","noopener,noreferrer"),a("\u5DF2\u5728\u65B0\u6807\u7B7E\u9875\u6253\u5F00 Stripe \u652F\u4ED8\u9875\u9762\u3002\u652F\u4ED8\u5B8C\u6210\u540E\u56DE\u5230\u672C\u9875\uFF0C\u4F59\u989D\u4F1A\u81EA\u52A8\u5237\u65B0\uFF1B\u5982\u672A\u5237\u65B0\u8BF7\u70B9\u300C\u5237\u65B0\u300D\u3002")):a(n.error??"\u652F\u4ED8\u6682\u4E0D\u53EF\u7528\uFF0C\u8BF7\u7A0D\u540E\u518D\u8BD5\u3002",!0)}async function T(){try{await fetch("/api/auth/logout",{method:"POST"})}catch{}location.assign("/")}async function w(){let t=null;try{let r=await fetch("/api/auth/me",{credentials:"same-origin"});r.ok&&(t=(await r.json()).user??null)}catch{t=null}let e=o("loading");if(e&&(e.hidden=!0),!t){let r=o("notLogged");r&&(r.hidden=!1);return}v(t);let n=o("profile");if(n&&(n.hidden=!1),d(),o("refresh")?.addEventListener("click",()=>{d()}),o("buy")?.addEventListener("click",()=>{L()}),o("logout")?.addEventListener("click",()=>{T()}),p(r=>E(r)),window.addEventListener("focus",()=>{d()}),new URLSearchParams(location.search).get("agentCredits")==="success"){a("\u652F\u4ED8\u5B8C\u6210\uFF0C\u79EF\u5206\u5DF2\u5230\u8D26\u3002");let r=new URL(location.href);r.searchParams.delete("agentCredits"),history.replaceState(null,"",r.toString())}}w();})();
+
+</script>
+</body>
+</html>

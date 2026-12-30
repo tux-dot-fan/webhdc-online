@@ -471,6 +471,18 @@ async function agentCheckout(request: Request, env: AuthEnv): Promise<Response> 
     return json({ url, provider: 'stripe' });
   }
 
+  if (cfg.stripeSecretKey && !cfg.stripePriceId) {
+    return json(
+      {
+        error: {
+          code: 'NOT_CONFIGURED',
+          message: '充值暂未开放：已配置 Stripe Secret Key，但缺少 Stripe Price ID。请在 Stripe 创建一次性商品价格后，把 price_... 填到 /admin → 支付。',
+        },
+      },
+      NOT_CONFIGURED,
+    );
+  }
+
   if (cfg.checkoutUrl) {
     const url = new URL(cfg.checkoutUrl);
     url.searchParams.set('client_reference_id', clientId);

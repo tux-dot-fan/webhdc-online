@@ -3,5 +3,6 @@ Allow: /
 Disallow: /devtools-frame.html
 Disallow: /__health
 Disallow: /admin
+Disallow: /account
 
 Sitemap: https://webhdc.com/sitemap.xml
