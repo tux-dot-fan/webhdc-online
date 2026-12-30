@@ -1,0 +1,17 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "webhdc",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-30",
+  // 静态资源：直接托管 docs/（npm run build:single 生成的单文件应用 + HAP + devtools-frame）
+  "assets": {
+    "directory": "./docs",
+    "binding": "ASSETS",
+    // 每个请求先经过 worker/index.ts，再转发给 ASSETS（用于加安全头/缓存策略）
+    "run_worker_first": true,
+    "html_handling": "auto-trailing-slash"
+  },
+  "observability": {
+    "enabled": true
+  }
+}
