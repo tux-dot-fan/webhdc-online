@@ -2,5 +2,6 @@ User-agent: *
 Allow: /
 Disallow: /devtools-frame.html
 Disallow: /__health
+Disallow: /admin
 
 Sitemap: https://webhdc.com/sitemap.xml

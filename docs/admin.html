@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>管理后台 · WebHDC</title>
+  <meta name="theme-color" content="#080b11" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#f6f7fb" media="(prefers-color-scheme: light)" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <style>
+    :root {
+      --bg: #f6f7fb; --panel: #ffffff; --panel-2: #f1f3f9; --fg: #131a26; --fg-dim: #475268;
+      --fg-faint: #6b768c; --line: #e2e6ef; --accent: #3b6ff5; --accent-2: #7a5cff;
+      --accent-soft: #e9efff; --danger: #d92d20; --danger-soft: #fdecea; --ok: #15803d;
+      --inset: #f4f6fb;
+      --shadow: 0 1px 2px rgba(15,23,42,.04), 0 8px 24px rgba(15,23,42,.06);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #080b11; --panel: #0f131c; --panel-2: #131927; --fg: #e6e9f2; --fg-dim: #a7b0c0;
+        --fg-faint: #7c8698; --line: #1d2433; --accent: #6aa1ff; --accent-2: #9b7dff;
+        --accent-soft: rgba(91,155,255,.14); --danger: #f87171; --danger-soft: rgba(248,113,113,.12); --ok: #4ade80;
+        --inset: #0c111b;
+        --shadow: 0 1px 2px rgba(0,0,0,.3), 0 12px 32px rgba(0,0,0,.35);
+      }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--fg);
+      font: 14px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+      -webkit-font-smoothing: antialiased; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .9em; background: var(--panel-2); border: 1px solid var(--line); padding: .05em .35em; border-radius: 5px; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 56px; padding: 0 18px;
+      background: var(--panel); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+    .brand { display: inline-flex; align-items: center; gap: 9px; font-weight: 700; font-size: 15px; color: var(--fg); }
+    .brand:hover { text-decoration: none; }
+    .brand svg { width: 26px; height: 26px; border-radius: 7px; }
+    .brand small { font-weight: 500; font-size: 11.5px; color: var(--fg-faint); margin-left: 4px; }
+    .head-links { display: flex; align-items: center; gap: 14px; font-size: 13px; }
+    .head-links a { color: var(--fg-dim); }
+    .wrap { max-width: 1060px; margin: 0 auto; padding: 22px 18px 40px; }
+    .gate { max-width: 400px; margin: 60px auto; background: var(--panel); border: 1px solid var(--line);
+      border-radius: 14px; padding: 22px; box-shadow: var(--shadow); }
+    .gate h1 { margin: 0 0 6px; font-size: 20px; }
+    .gate p { margin: 0 0 14px; color: var(--fg-dim); font-size: 13px; }
+    .gate label { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--fg-dim); margin-bottom: 10px; }
+    input, select { height: 34px; padding: 0 10px; background: var(--inset); color: var(--fg); border: 1px solid var(--line);
+      border-radius: 8px; font: 13px/1 inherit; width: 100%; }
+    input:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
+    button { height: 34px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2);
+      color: var(--fg); font: 500 13px/1 inherit; cursor: pointer; }
+    button:hover:not(:disabled) { border-color: var(--accent); }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    button.primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); border-color: transparent; color: #fff; font-weight: 600; }
+    button.ghost { background: transparent; }
+    .err { color: var(--danger); font-size: 12.5px; margin: 8px 0 0; min-height: 18px; }
+    .ok-msg { color: var(--ok); font-size: 12.5px; margin: 8px 0 0; min-height: 18px; }
+    .app { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 18px; align-items: start; }
+    .sidenav { display: flex; flex-direction: column; gap: 4px; position: sticky; top: 72px; }
+    .sidenav button { justify-content: flex-start; background: transparent; border-color: transparent; color: var(--fg-dim); text-align: left; height: 38px; }
+    .sidenav button:hover { background: var(--panel-2); }
+    .sidenav button.active { background: var(--accent-soft); color: var(--fg); border-color: var(--accent); }
+    .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; box-shadow: var(--shadow); }
+    .panel h2 { margin: 0 0 4px; font-size: 17px; }
+    .panel .sub { margin: 0 0 14px; color: var(--fg-faint); font-size: 12.5px; }
+    .section[hidden] { display: none; }
+    .field { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--fg-dim); margin-bottom: 12px; }
+    .field small { color: var(--fg-faint); font-size: 11px; line-height: 1.45; }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .actions { display: flex; align-items: center; gap: 12px; margin-top: 4px; flex-wrap: wrap; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .stat { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+    .stat b { display: block; font-size: 20px; line-height: 1.2; }
+    .stat span { font-size: 11.5px; color: var(--fg-faint); }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+    th { color: var(--fg-faint); font-weight: 600; font-size: 11.5px; background: var(--panel-2); }
+    tr:last-child td { border-bottom: none; }
+    .muted { color: var(--fg-faint); font-size: 12px; }
+    .hidden { display: none !important; }
+    @media (max-width: 760px) {
+      .app { grid-template-columns: 1fr; }
+      .sidenav { flex-direction: row; overflow-x: auto; position: static; }
+      .sidenav button { white-space: nowrap; }
+      .row2 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <a class="brand" href="/">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b9bff"/><stop offset="1" stop-color="#7a5cff"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#bg)"/><path d="M51 32 41.5 48.5H22.5L13 32l9.5-16.5h19Z" fill="none" stroke="#fff" stroke-width="4.5" stroke-linejoin="round"/></svg>
+      WebHDC <small>管理后台</small>
+    </a>
+    <div class="head-links">
+      <a href="/">← 返回 WebHDC</a>
+      <button id="adminLogout" class="ghost hidden" type="button">退出</button>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <!-- 首次设置 / 登录 -->
+    <div class="gate" id="adminGate">
+      <h1 id="gateTitle">管理员登录</h1>
+      <p id="gateDesc">输入管理密码以管理云端模型、积分与支付配置。</p>
+      <form id="gateForm">
+        <label><span id="gateLabel">管理密码</span>
+          <input id="gateToken" type="password" autocomplete="current-password" placeholder="至少 8 位" required />
+        </label>
+        <label id="gateConfirmRow" class="hidden"><span>确认密码</span>
+          <input id="gateConfirm" type="password" autocomplete="new-password" placeholder="再输入一次" />
+        </label>
+        <button id="gateSubmit" class="primary" type="submit">进入</button>
+        <p class="err" id="gateErr"></p>
+      </form>
+    </div>
+
+    <!-- 主界面 -->
+    <div class="app hidden" id="adminApp">
+      <nav class="sidenav" aria-label="管理分区">
+        <button type="button" data-sec="model" class="active">模型服务</button>
+        <button type="button" data-sec="google">Google 登录</button>
+        <button type="button" data-sec="credits">积分规则</button>
+        <button type="button" data-sec="payments">支付</button>
+        <button type="button" data-sec="users">用户统计</button>
+        <button type="button" data-sec="topup">手动充值</button>
+      </nav>
+
+      <div class="panel">
+        <p class="ok-msg" id="adminMsg"></p>
+
+        <section class="section" data-sec="model">
+          <h2>模型服务（WebHDC 云端）</h2>
+          <p class="sub">AI 助手选「WebHDC 云端（积分）」时走这里配置的 OpenAI 兼容接口（需支持工具调用工具 device_exec，非流式）。</p>
+          <label class="field"><span>Upstream URL（完整 chat/completions 地址）</span>
+            <input id="cfgUpstreamUrl" spellcheck="false" placeholder="https://api.deepseek.com/v1/chat/completions" />
+          </label>
+          <label class="field"><span>Upstream API Key</span>
+            <input id="cfgUpstreamApiKey" type="password" spellcheck="false" autocomplete="off" placeholder="sk-..." />
+          </label>
+          <label class="field"><span>模型名</span>
+            <input id="cfgModel" spellcheck="false" placeholder="deepseek-chat" />
+          </label>
+          <div class="actions">
+            <button type="button" class="primary" data-save="model">保存模型设置</button>
+          </div>
+        </section>
+
+        <section class="section" data-sec="google" hidden>
+          <h2>Google 登录</h2>
+          <p class="sub">Google Cloud Console → OAuth Client（Web application），只填 Authorized JavaScript origins；无需 Client Secret。</p>
+          <label class="field"><span>Google Client ID</span>
+            <input id="cfgGoogleClientId" spellcheck="false" placeholder="xxxx.apps.googleusercontent.com" />
+            <small>Authorized JavaScript origins 需包含 https://webhdc.com 与 https://<span class="muted">你的 workers.dev / localhost</span>。</small>
+          </label>
+          <div class="actions">
+            <button type="button" class="primary" data-save="google">保存 Google 登录</button>
+          </div>
+        </section>
+
+        <section class="section" data-sec="credits" hidden>
+          <h2>积分规则</h2>
+          <p class="sub">每个浏览器首次使用云端模型时赠送免费积分；每次提问扣 1 积分（同一次提问的工具后续轮不重复扣）。</p>
+          <div class="row2">
+            <label class="field"><span>新用户免费积分</span>
+              <input id="cfgFreeCredits" type="number" min="0" step="1" />
+            </label>
+            <label class="field"><span>每次购买到账积分</span>
+              <input id="cfgCreditsPerPurchase" type="number" min="1" step="1" />
+            </label>
+          </div>
+          <div class="actions">
+            <button type="button" class="primary" data-save="credits">保存积分规则</button>
+          </div>
+        </section>
+
+        <section class="section" data-sec="payments" hidden>
+          <h2>支付（Stripe Checkout）</h2>
+          <p class="sub">Stripe Dashboard 创建一次性 Product + Price；Webhook endpoint 填下方地址，事件选 <code>checkout.session.completed</code>。</p>
+          <label class="field"><span>Stripe Secret Key</span>
+            <input id="cfgStripeSecretKey" type="password" spellcheck="false" autocomplete="off" placeholder="sk_live_..." />
+          </label>
+          <div class="row2">
+            <label class="field"><span>Stripe Price ID</span>
+              <input id="cfgStripePriceId" spellcheck="false" placeholder="price_..." />
+            </label>
+            <label class="field"><span>Stripe Webhook Signing Secret</span>
+              <input id="cfgStripeWebhookSecret" type="password" spellcheck="false" autocomplete="off" placeholder="whsec_..." />
+            </label>
+          </div>
+          <label class="field"><span>外部支付链接（备用，Stripe 未配置时使用）</span>
+            <input id="cfgCheckoutUrl" spellcheck="false" placeholder="https://..." />
+          </label>
+          <p class="muted">Webhook URL：<code id="webhookUrl"></code></p>
+          <div class="actions">
+            <button type="button" class="primary" data-save="payments">保存支付设置</button>
+          </div>
+        </section>
+
+        <section class="section" data-sec="users" hidden>
+          <h2>用户统计</h2>
+          <p class="sub">所有通过邮箱验证码或 Google 注册/登录的用户。</p>
+          <div class="stats" id="userStats"></div>
+          <div class="actions" style="margin-bottom:12px;">
+            <button type="button" id="usersRefresh">刷新</button>
+            <span class="muted" id="usersNote"></span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>邮箱</th><th>名称</th><th>方式</th><th>注册时间</th><th>最近登录</th><th>登录次数</th></tr></thead>
+              <tbody id="usersBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="section" data-sec="topup" hidden>
+          <h2>手动充值</h2>
+          <p class="sub">给指定 clientId 直接增加积分（clientId 保存在用户浏览器 localStorage <code>webhdc.agent.clientId</code>，也可从 <code>/api/agent/credits?clientId=</code> 查询）。</p>
+          <div class="row2">
+            <label class="field"><span>clientId</span>
+              <input id="topupClient" spellcheck="false" placeholder="uuid" />
+            </label>
+            <label class="field"><span>增加积分（负数为扣减）</span>
+              <input id="topupAmount" type="number" step="1" value="100" />
+            </label>
+          </div>
+          <div class="actions">
+            <button type="button" class="primary" id="topupBtn">充值</button>
+            <span class="muted" id="topupResult"></span>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <script>
+"use strict";(()=>{var f="webhdc.admin.token",w={model:["upstreamUrl","upstreamApiKey","model"],google:["googleClientId"],credits:["freeCredits","creditsPerPurchase"],payments:["stripeSecretKey","stripePriceId","stripeWebhookSecret","checkoutUrl"]},S={upstreamUrl:"cfgUpstreamUrl",upstreamApiKey:"cfgUpstreamApiKey",model:"cfgModel",googleClientId:"cfgGoogleClientId",freeCredits:"cfgFreeCredits",creditsPerPurchase:"cfgCreditsPerPurchase",stripeSecretKey:"cfgStripeSecretKey",stripePriceId:"cfgStripePriceId",stripeWebhookSecret:"cfgStripeWebhookSecret",checkoutUrl:"cfgCheckoutUrl"},s="",h=null,y="login";function r(e){return document.getElementById(e)}function m(e,t){let n=r(e);n&&(n.textContent=t)}function u(e,t=!1){let n=r("adminMsg");n&&(n.textContent=e,n.style.color=t?"var(--danger)":"")}function d(e){m("gateErr",e)}function l(){r("adminGate")?.classList.remove("hidden"),r("adminApp")?.classList.add("hidden"),r("adminLogout")?.classList.add("hidden")}function E(){r("adminGate")?.classList.add("hidden"),r("adminApp")?.classList.remove("hidden"),r("adminLogout")?.classList.remove("hidden")}async function g(e,t){let n=await fetch(e,{method:t===void 0?"GET":"POST",headers:{...s?{Authorization:`Bearer ${s}`}:{},...t===void 0?{}:{"Content-Type":"application/json"}},body:t===void 0?void 0:JSON.stringify(t)}),i=null;try{i=await n.json()}catch{i=null}if(n.status===401&&s){s="";try{localStorage.removeItem(f)}catch{}l(),d("\u767B\u5F55\u5DF2\u5931\u6548\uFF0C\u8BF7\u91CD\u65B0\u8F93\u5165\u7BA1\u7406\u5BC6\u7801\u3002")}return{ok:n.ok,status:n.status,data:i}}function L(e){h=e;for(let[t,n]of Object.entries(S)){let i=document.getElementById(n);if(!i)continue;let o=e[t];i.value=o==null?"":String(o)}}async function T(){let{ok:e,data:t}=await g("/api/admin/config");return!e||!t?.config?!1:(L(t.config),!0)}function C(e){return e.dataset.sec??"model"}function k(e){for(let t of document.querySelectorAll(".sidenav button"))t.classList.toggle("active",t.dataset.sec===e);for(let t of document.querySelectorAll(".section"))t.hidden=t.dataset.sec!==e;u(""),e==="users"&&I()}async function A(e,t){if(!h)return;u("");let n={};for(let o of w[e]){let a=document.getElementById(S[o]);a&&(o==="freeCredits"||o==="creditsPerPurchase"?n[o]=Number(a.value):n[o]=a.value.trim())}t.disabled=!0;let i=t.textContent;t.textContent="\u4FDD\u5B58\u4E2D\u2026";try{let{ok:o,data:a}=await g("/api/admin/config",n);if(!o||!a?.config){u("\u4FDD\u5B58\u5931\u8D25\uFF1A"+(typeof a?.error=="string"?a.error:"\u672A\u6388\u6743\u6216\u670D\u52A1\u5F02\u5E38"),!0);return}L(a.config),u("\u5DF2\u4FDD\u5B58\u3002")}catch{u("\u7F51\u7EDC\u9519\u8BEF\uFF0C\u4FDD\u5B58\u5931\u8D25\u3002",!0)}finally{t.disabled=!1,t.textContent=i}}function v(e){return e.replace(/[&<>"']/gu,t=>{switch(t){case"&":return"&amp;";case"<":return"&lt;";case">":return"&gt;";case'"':return"&quot;";default:return"&#39;"}})}function b(e){if(!e)return"\u2014";let t=new Date(e);if(Number.isNaN(t.getTime()))return e;let n=i=>String(i).padStart(2,"0");return`${t.getFullYear()}-${n(t.getMonth()+1)}-${n(t.getDate())} ${n(t.getHours())}:${n(t.getMinutes())}`}async function I(){let e=r("userStats"),t=r("usersBody");e&&(e.innerHTML='<div class="muted">\u52A0\u8F7D\u4E2D\u2026</div>');try{let{ok:n,data:i}=await g("/api/admin/stats");if(!n||!i){u("\u52A0\u8F7D\u7528\u6237\u7EDF\u8BA1\u5931\u8D25\u3002",!0);return}let o=i.stats,a=[["\u603B\u7528\u6237",o.totalUsers],["\u90AE\u7BB1\u6CE8\u518C",o.emailUsers],["Google \u767B\u5F55",o.googleUsers],["\u8FD1 7 \u5929\u65B0\u589E",o.new7d],["\u8FD1 7 \u5929\u6D3B\u8DC3",o.active7d],["\u7D2F\u8BA1\u767B\u5F55",o.totalLogins]];e&&(e.innerHTML=a.map(([c,p])=>`<div class="stat"><b>${p}</b><span>${c}</span></div>`).join("")),t&&(t.innerHTML=i.users.length?i.users.map(c=>`<tr><td>${v(c.email)}</td><td>${v(c.name||"")}</td><td>${v(c.provider)}</td><td>${b(c.createdAt)}</td><td>${b(c.lastLoginAt)}</td><td>${c.loginCount}</td></tr>`).join(""):'<tr><td colspan="6" class="muted">\u6682\u65E0\u7528\u6237</td></tr>'),m("usersNote",`\u5171 ${i.users.length} \u6761${i.users.length>=200?"\uFF08\u6700\u591A\u663E\u793A 200 \u6761\uFF09":""}`)}catch{u("\u7F51\u7EDC\u9519\u8BEF\uFF0C\u52A0\u8F7D\u7528\u6237\u7EDF\u8BA1\u5931\u8D25\u3002",!0)}}async function M(){let e=document.getElementById("topupClient")?.value.trim()??"",t=Number(document.getElementById("topupAmount")?.value??""),n=r("topupResult");if(!e){n&&(n.textContent="\u8BF7\u8F93\u5165 clientId");return}if(!Number.isFinite(t)){n&&(n.textContent="\u79EF\u5206\u6570\u5FC5\u987B\u662F\u6570\u5B57");return}n&&(n.textContent="\u63D0\u4EA4\u4E2D\u2026");try{let{ok:i,data:o}=await g("/api/admin/topup",{clientId:e,credits:t});if(!i||typeof o?.credits!="number"){n&&(n.textContent="\u5145\u503C\u5931\u8D25\uFF1A"+(typeof o?.error=="string"?o.error:"\u8BF7\u68C0\u67E5\u8F93\u5165"));return}n&&(n.textContent=`\u5DF2\u66F4\u65B0\uFF0C\u5F53\u524D\u4F59\u989D ${o.credits} \u79EF\u5206`)}catch{n&&(n.textContent="\u7F51\u7EDC\u9519\u8BEF")}}async function P(){if(!await T()){l();return}E(),m("webhookUrl",`${location.origin}/api/agent/webhook`),k("model")}async function H(){let e=null;try{e=await(await fetch("/api/admin/status")).json()}catch{d("\u65E0\u6CD5\u8FDE\u63A5\u670D\u52A1\u5668\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002"),l();return}if(!e?.kv){d("AGENT_KV \u5C1A\u672A\u7ED1\u5B9A\uFF1A\u8BF7\u5148\u5728 wrangler.jsonc \u914D\u7F6E KV \u5E76\u91CD\u65B0\u90E8\u7F72\u3002"),l();return}if(y=e.needsSetup?"setup":"login",y==="setup")m("gateTitle","\u9996\u6B21\u8BBE\u7F6E\u7BA1\u7406\u5BC6\u7801"),m("gateDesc","\u8FD8\u6CA1\u6709\u8BBE\u7F6E\u8FC7\u7BA1\u7406\u5BC6\u7801\u3002\u8BF7\u8BBE\u7F6E\u4E00\u4E2A\u81F3\u5C11 8 \u4F4D\u7684\u5BC6\u7801\u5E76\u59A5\u5584\u4FDD\u5B58\uFF08\u5FD8\u8BB0\u53EA\u80FD\u6E05\u7A7A KV \u7684 admin:tokenHash \u91CD\u7F6E\uFF09\u3002"),m("gateSubmit","\u8BBE\u7F6E\u5E76\u8FDB\u5165"),r("gateConfirmRow")?.classList.remove("hidden"),l();else{try{s=localStorage.getItem(f)??""}catch{s=""}if(s){if((await g("/api/admin/config")).ok){await P();return}s="",d("")}l()}document.getElementById("gateToken")?.focus()}r("gateForm")?.addEventListener("submit",e=>{e.preventDefault(),$()});async function $(){let e=document.getElementById("gateToken")?.value??"",t=document.getElementById("gateConfirm")?.value??"";if(d(""),e.length<8){d("\u5BC6\u7801\u81F3\u5C11 8 \u4F4D\u3002");return}let n=r("gateSubmit");n&&(n.disabled=!0);try{if(y==="setup"){if(e!==t){d("\u4E24\u6B21\u8F93\u5165\u7684\u5BC6\u7801\u4E0D\u4E00\u81F4\u3002");return}let{ok:a,status:c,data:p}=await g("/api/admin/setup",{token:e});if(!a){d(p?.error?.message??`\u8BBE\u7F6E\u5931\u8D25\uFF08HTTP ${c}\uFF09`);return}s=e}else s=e;try{localStorage.setItem(f,s)}catch{}if(!await T()){s="",d("\u5BC6\u7801\u9519\u8BEF\u3002");return}E(),m("webhookUrl",`${location.origin}/api/agent/webhook`),k("model");let o=document.getElementById("gateToken");o&&(o.value="")}catch{d("\u7F51\u7EDC\u9519\u8BEF\uFF0C\u8BF7\u7A0D\u540E\u518D\u8BD5\u3002")}finally{n&&(n.disabled=!1)}}r("adminLogout")?.addEventListener("click",()=>{s="",h=null;try{localStorage.removeItem(f)}catch{}l()});for(let e of document.querySelectorAll(".sidenav button"))e.addEventListener("click",()=>k(C(e)));for(let e of document.querySelectorAll("[data-save]"))e.addEventListener("click",()=>{let t=e.dataset.save;A(t,e)});r("usersRefresh")?.addEventListener("click",()=>{I()});r("topupBtn")?.addEventListener("click",()=>{M()});H();})();
+
+</script>
+</body>
+</html>

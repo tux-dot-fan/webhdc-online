@@ -5,8 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && node scripts/build-frame.mjs",
-    "build:single": "vite build && node scripts/inline.mjs && node scripts/build-frame.mjs",
+    "build": "vite build && node scripts/build-frame.mjs && node scripts/build-admin.mjs",
+    "build:single": "vite build && node scripts/inline.mjs && node scripts/build-frame.mjs && node scripts/build-admin.mjs",
     "postinstall": "node scripts/patch-webhdc-core.mjs",
     "preview": "vite preview",
     "cf:dev": "wrangler dev",

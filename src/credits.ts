@@ -1,0 +1,73 @@
+// WebHDC 云端积分（服务端模型代理 /api/agent 的客户端侧辅助）
+// - clientId 是浏览器本地生成的匿名标识（localStorage），积分记在服务端 KV：credits:<clientId>
+// - 购买：POST /api/agent/checkout → Stripe Checkout URL
+
+const CLIENT_ID_KEY = 'webhdc.agent.clientId';
+const CREDITS_EVENT = 'webhdc:credits';
+
+type CreditsListener = (credits: number) => void;
+
+export function getClientId(): string {
+  try {
+    let id = localStorage.getItem(CLIENT_ID_KEY);
+    if (!id) {
+      id = typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `c-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      localStorage.setItem(CLIENT_ID_KEY, id);
+    }
+    return id;
+  } catch {
+    return `c-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  }
+}
+
+export function notifyCredits(credits: number): void {
+  if (!Number.isFinite(credits)) return;
+  window.dispatchEvent(new CustomEvent<number>(CREDITS_EVENT, { detail: Math.max(0, Math.floor(credits)) }));
+}
+
+export function onCredits(cb: CreditsListener): void {
+  window.addEventListener(CREDITS_EVENT, (ev) => {
+    const detail = (ev as CustomEvent<number>).detail;
+    if (typeof detail === 'number') cb(detail);
+  });
+}
+
+export async function fetchCredits(): Promise<number | null> {
+  try {
+    const res = await fetch(`/api/agent/credits?clientId=${encodeURIComponent(getClientId())}`);
+    if (!res.ok) return null;
+    const data = (await res.json()) as { credits?: number };
+    if (typeof data.credits === 'number') {
+      notifyCredits(data.credits);
+      return data.credits;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export interface CheckoutResult {
+  url?: string;
+  error?: string;
+}
+
+export async function startCheckout(): Promise<CheckoutResult> {
+  try {
+    const res = await fetch('/api/agent/checkout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ clientId: getClientId(), locale: 'zh-CN' }),
+    });
+    const data = (await res.json().catch(() => ({}))) as { url?: string; error?: { message?: string } | string };
+    if (!res.ok || !data.url) {
+      const msg = typeof data.error === 'string' ? data.error : data.error?.message;
+      return { error: msg ?? `无法创建支付会话（HTTP ${res.status}）` };
+    }
+    return { url: data.url };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : '网络错误' };
+  }
+}

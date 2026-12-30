@@ -8,5 +8,5 @@
     "noEmit": true,
     "types": ["@cloudflare/workers-types"]
   },
-  "include": ["index.ts", "worker-configuration.d.ts"]
+  "include": ["index.ts", "api.ts", "lib/**/*.ts", "worker-configuration.d.ts"]
 }

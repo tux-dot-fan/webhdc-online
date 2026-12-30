@@ -4,6 +4,7 @@
 // - 可选工具 device_exec：通过 HDC 在设备上执行 shell 命令；可勾选是否把执行结果回传给模型
 import { client, currentDevice, log } from './ctx';
 import { formatError } from './util';
+import { fetchCredits, getClientId, notifyCredits, onCredits, startCheckout } from './credits';
 
 type Protocol = 'openai' | 'anthropic';
 
@@ -28,6 +29,7 @@ interface Preset {
 }
 
 const PRESETS: Preset[] = [
+  { id: 'webhdc', label: 'WebHDC 云端（积分）', protocol: 'openai', baseUrl: '', model: '' },
   { id: 'openai', label: 'OpenAI 官方', protocol: 'openai', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini' },
   { id: 'anthropic', label: 'Anthropic 官方', protocol: 'anthropic', baseUrl: 'https://api.anthropic.com/v1', model: 'claude-sonnet-4-5' },
   { id: 'deepseek', label: 'DeepSeek', protocol: 'openai', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat' },
@@ -44,10 +46,10 @@ const PRESETS: Preset[] = [
 const STORE_KEY = 'webhdc.ai.v1';
 
 const DEFAULT_CONFIG: AiConfig = {
-  preset: 'openai',
+  preset: 'webhdc',
   protocol: 'openai',
-  baseUrl: 'https://api.openai.com/v1',
-  model: 'gpt-4o-mini',
+  baseUrl: '',
+  model: '',
   apiKey: '',
   continuous: true,
   allowTools: true,
@@ -178,12 +180,17 @@ const MODAL_HTML = `
         <label class="field"><span>模型</span><input id="aiModel" spellcheck="false" autocomplete="off" placeholder="gpt-4o-mini" list="aiModelList" /><datalist id="aiModelList"></datalist></label>
         <label class="field"><span>API Key</span><input id="aiKey" type="password" autocomplete="off" spellcheck="false" placeholder="填你的 Key（本地服务可留空）" /></label>
       </div>
+      <div class="ai-credit-bar" id="aiCreditBar" hidden>
+        <span class="ai-credits">WebHDC 云端额度：<b id="aiCredits">—</b> 积分</span>
+        <button id="aiBuy" type="button">购买积分</button>
+        <span class="ai-credit-note">新用户送 3 积分，每次提问 1 积分（一次提问里的工具后续轮不重复计费）。购买后首次加载较慢，重新打开对话会自动刷新额度。</span>
+      </div>
       <div class="ai-opts">
         <label class="check"><input id="aiOptContinuous" type="checkbox" /> 连续会话（保留多轮上下文）</label>
         <label class="check"><input id="aiOptTools" type="checkbox" /> 允许执行设备命令（工具 device_exec）</label>
         <label class="check"><input id="aiOptFeed" type="checkbox" /> 回传工具执行结果（模型看到输出后继续回答）</label>
       </div>
-      <p class="ai-settings-note">配置只保存在本机浏览器 localStorage；请求由浏览器直接发往上面的 Base URL（该服务需允许跨域 CORS）。开启「允许执行设备命令」后，模型会通过 hdc 在你的设备上执行 shell 命令，请自行确认指令安全。</p>
+      <p class="ai-settings-note">「WebHDC 云端（积分）」使用本站在服务器端代理的模型（OpenAI 兼容），按积分计费、无需自备 Key；其他预设由浏览器直接发往上方 Base URL（该服务需允许跨域 CORS），API Key 只保存在本机浏览器 localStorage。开启「允许执行设备命令」后，模型会通过 hdc 在你的设备上执行 shell 命令，请自行确认指令安全。</p>
       <div class="ai-settings-foot">
         <button id="aiSettingsDone" type="button">完成</button>
       </div>
@@ -209,6 +216,9 @@ interface AiDom {
   model: HTMLInputElement;
   modelList: HTMLDataListElement;
   key: HTMLInputElement;
+  creditBar: HTMLDivElement;
+  credits: HTMLElement;
+  buy: HTMLButtonElement;
   optContinuous: HTMLInputElement;
   optTools: HTMLInputElement;
   optFeed: HTMLInputElement;
@@ -228,6 +238,20 @@ function requireDom(): AiDom {
 }
 
 // ---------------- 状态 / 元信息展示 ----------------
+function isHosted(): boolean {
+  return cfg.preset === 'webhdc';
+}
+
+function setCredits(n: number | null): void {
+  if (!dom) return;
+  dom.credits.textContent = n === null ? '—' : String(n);
+}
+
+async function refreshCredits(): Promise<void> {
+  const n = await fetchCredits();
+  setCredits(n);
+}
+
 function setStatus(text: string, isErr = false): void {
   if (!dom) return;
   dom.status.textContent = text;
@@ -266,6 +290,15 @@ function syncFields(): void {
   dom.optTools.checked = cfg.allowTools;
   dom.optFeed.checked = cfg.feedResults;
   dom.optFeed.disabled = !cfg.allowTools;
+  const hosted = isHosted();
+  dom.protocol.disabled = hosted;
+  dom.base.disabled = hosted;
+  dom.model.disabled = hosted;
+  dom.key.disabled = hosted;
+  dom.creditBar.hidden = !hosted;
+  dom.base.placeholder = hosted ? '由 WebHDC 云端提供（免配置）' : 'https://api.openai.com/v1';
+  dom.model.placeholder = hosted ? '由 WebHDC 云端提供' : 'gpt-4o-mini';
+  dom.key.placeholder = hosted ? '无需填写 Key' : '填你的 Key（本地服务可留空）';
 }
 
 function applyPreset(id: string): void {
@@ -278,6 +311,7 @@ function applyPreset(id: string): void {
   syncFields();
   saveConfig();
   updateMeta();
+  if (isHosted()) void refreshCredits();
 }
 
 function saveConfig(): void {
@@ -285,7 +319,7 @@ function saveConfig(): void {
 }
 
 function onFieldEdit(): void {
-  if (!dom) return;
+  if (!dom || isHosted()) return;
   cfg.protocol = dom.protocol.value === 'anthropic' ? 'anthropic' : 'openai';
   cfg.baseUrl = dom.base.value.trim();
   cfg.model = dom.model.value.trim();
@@ -307,6 +341,7 @@ function openSettings(open = true): void {
   dom.settings.hidden = !open;
   dom.settingsToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
   dom.settingsToggle.textContent = open ? '⚙ 收起设置' : '⚙ 设置';
+  if (open && isHosted()) void refreshCredits();
 }
 
 // ---------------- 会话 UI ----------------
@@ -443,6 +478,9 @@ export function initAi(): void {
     model: byId<HTMLInputElement>('aiModel'),
     modelList: byId<HTMLDataListElement>('aiModelList'),
     key: byId<HTMLInputElement>('aiKey'),
+    creditBar: byId<HTMLDivElement>('aiCreditBar'),
+    credits: byId<HTMLElement>('aiCredits'),
+    buy: byId<HTMLButtonElement>('aiBuy'),
     optContinuous: byId<HTMLInputElement>('aiOptContinuous'),
     optTools: byId<HTMLInputElement>('aiOptTools'),
     optFeed: byId<HTMLInputElement>('aiOptFeed'),
@@ -533,14 +571,44 @@ export function initAi(): void {
   });
   dom.input.addEventListener('input', () => autoGrow());
 
+  // WebHDC 云端积分：购买、额度同步
+  dom.buy.addEventListener('click', () => { void buyCredits(); });
+  onCredits((n) => setCredits(n));
+  if (isHosted()) void refreshCredits();
+  window.addEventListener('focus', () => { if (isHosted()) void refreshCredits(); });
+  const params = new URLSearchParams(location.search);
+  if (params.get('agentCredits') === 'success') {
+    void refreshCredits();
+    addSystemNote('支付完成，积分已到账。');
+    params.delete('agentCredits');
+    const qs = params.toString();
+    history.replaceState(null, '', `${location.pathname}${qs ? `?${qs}` : ''}${location.hash}`);
+  }
+
   // 设备连接变化时刷新状态提示
   window.addEventListener('webhdc:connection', () => { /* 预留 */ });
+}
+
+async function buyCredits(): Promise<void> {
+  if (!dom) return;
+  dom.buy.disabled = true;
+  dom.buy.textContent = '正在创建支付…';
+  const r = await startCheckout();
+  dom.buy.disabled = false;
+  dom.buy.textContent = '购买积分';
+  if (r.url) {
+    window.open(r.url, '_blank', 'noopener,noreferrer');
+    setStatus('已打开 Stripe 支付页面；支付完成后回到本页会自动刷新额度。');
+  } else {
+    setStatus(r.error ?? '支付暂不可用', true);
+  }
 }
 
 function openModal(): void {
   if (!dom) return;
   dom.root.hidden = false;
-  const needsSetup = !cfg.baseUrl.trim() || !cfg.model.trim() || (!cfg.apiKey.trim() && !isKeyOptional());
+  const needsSetup = !isHosted() && (!cfg.baseUrl.trim() || !cfg.model.trim() || (!cfg.apiKey.trim() && !isKeyOptional()));
+  if (isHosted()) void refreshCredits();
   openSettings(needsSetup);
   updateMeta();
   updateSendButton();
@@ -568,12 +636,14 @@ async function submitInput(): Promise<void> {
   if (!dom || busy) return;
   const text = dom.input.value.trim();
   if (!text) return;
-  if (!cfg.baseUrl.trim()) { openSettings(true); setStatus('请先填写 Base URL', true); return; }
-  if (!cfg.model.trim()) { openSettings(true); setStatus('请先填写模型名称', true); return; }
-  if (!cfg.apiKey.trim() && !isKeyOptional() && !/\/\/(localhost|127\.0\.0\.1)[:/]/u.test(cfg.baseUrl)) {
-    openSettings(true);
-    setStatus('请先在设置里填写 API Key', true);
-    return;
+  if (!isHosted()) {
+    if (!cfg.baseUrl.trim()) { openSettings(true); setStatus('请先填写 Base URL', true); return; }
+    if (!cfg.model.trim()) { openSettings(true); setStatus('请先填写模型名称', true); return; }
+    if (!cfg.apiKey.trim() && !isKeyOptional() && !/\/\/(localhost|127\.0\.0\.1)[:/]/u.test(cfg.baseUrl)) {
+      openSettings(true);
+      setStatus('请先在设置里填写 API Key', true);
+      return;
+    }
   }
   dom.input.value = '';
   autoGrow();
@@ -623,9 +693,11 @@ async function runTurn(userText: string): Promise<void> {
         bubble.innerHTML = mdToHtml(text);
         scrollChat();
       };
-      const result = cfg.protocol === 'anthropic'
-        ? await callAnthropic(signal, onText)
-        : await callOpenAI(signal, onText);
+      const result = isHosted()
+        ? await callHosted(signal, onText, round === 0)
+        : cfg.protocol === 'anthropic'
+          ? await callAnthropic(signal, onText)
+          : await callOpenAI(signal, onText);
       bubble.innerHTML = mdToHtml(result.text);
       const willRunTools = result.toolCalls.length > 0 && cfg.allowTools;
       // 模型这一轮只发了工具调用、没有文字：去掉空气泡，避免留一个「…」占位
@@ -931,6 +1003,58 @@ function chunkError(err: unknown): string | null {
     if (typeof msg === 'string') return msg;
   }
   return null;
+}
+
+/** WebHDC 云端（积分）模式：POST /api/agent（服务器端代理 OpenAI 兼容接口，非流式 JSON） */
+async function callHosted(signal: AbortSignal, onText: (text: string) => void, charge: boolean): Promise<StreamResult> {
+  const body: Record<string, unknown> = { charge, messages: buildOpenAIMessages() };
+  if (cfg.allowTools) {
+    body.tools = openaiTools();
+    body.tool_choice = 'auto';
+  }
+  const res = await fetch('/api/agent', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-agent-client-id': getClientId(),
+    },
+    body: JSON.stringify(body),
+    signal,
+  });
+  const creditsHeader = res.headers.get('x-agent-credits');
+  if (creditsHeader !== null && Number.isFinite(Number(creditsHeader))) {
+    setCredits(Number(creditsHeader));
+    notifyCredits(Number(creditsHeader));
+  }
+  if (!res.ok) {
+    let msg = `HTTP ${res.status}`;
+    let code = '';
+    try {
+      const err = await res.json() as { error?: { code?: string; message?: string } | string };
+      if (typeof err.error === 'string') msg = err.error;
+      else if (err.error) {
+        code = err.error.code ?? '';
+        msg = err.error.message ?? msg;
+      }
+    } catch { /* ignore */ }
+    if (res.status === 402 || code === 'NO_CREDITS') {
+      throw new Error('积分不足：点击「购买积分」获取额度，或在设置里切回自己的 API Key。');
+    }
+    if (code === 'NOT_CONFIGURED' || /not configured/iu.test(msg)) {
+      throw new Error('WebHDC 云端模型尚未配置，请联系管理员在 /admin 配置上游模型，或在设置里改用你自己的 API Key。');
+    }
+    throw new Error(msg);
+  }
+  const data = await res.json() as OpenAiChunk;
+  if (data.error) throw new Error(chunkError(data.error) ?? '接口返回错误');
+  const message = data.choices?.[0]?.message;
+  const text = message?.content ?? '';
+  onText(text);
+  const toolCalls = (message?.tool_calls ?? [])
+    .map((tc, i) => ({ id: tc.id ?? `call_${i}`, name: tc.function?.name ?? '', args: tc.function?.arguments ?? '' }))
+    .filter((tc) => tc.name);
+  if (charge) void refreshCredits();
+  return { text, toolCalls };
 }
 
 async function callOpenAI(signal: AbortSignal, onText: (text: string) => void): Promise<StreamResult> {

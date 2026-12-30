@@ -1,7 +1,9 @@
 // WebHDC · Cloudflare Worker
 // 用 Workers Static Assets 托管 docs/ 下的单文件版网页（webhdc.html + 投屏 HAP + DevTools 桥）。
 // 配置了 assets.run_worker_first = true，所以每个请求都会先到这里，再转发给 ASSETS 绑定；
-// 这里只做方法允许列表、安全响应头、按资源类型的缓存策略，以及一个 /__health 探活端点。
+// 这里做方法允许列表、安全响应头、按资源类型的缓存策略、/__health 探活，
+// 以及 /api/*（登录 / 管理后台 / 积分与 Stripe 支付，见 api.ts）和 /admin 页面路由。
+import { handleApi } from './api';
 
 const SECURITY_HEADERS: Record<string, string> = {
   'x-content-type-options': 'nosniff',
@@ -22,6 +24,11 @@ export default {
       return Response.json({ ok: true, worker: 'webhdc', now: new Date().toISOString() });
     }
 
+    // 登录 / 管理后台 / 积分与支付 API（不需要 GET/HEAD 限制，自带方法校验）
+    if (url.pathname.startsWith('/api/')) {
+      return handleApi(request, env, url);
+    }
+
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       return new Response('Method Not Allowed', {
         status: 405,
@@ -35,9 +42,13 @@ export default {
       headers.set(name, value);
     }
 
-    if (url.pathname === '/' || url.pathname.endsWith('.html')) {
-      // 单文件应用 / 指南页：每次都拿最新版（用户刷新即可看到更新）
+    if (url.pathname === '/' || url.pathname === '/admin' || url.pathname === '/admin/' || url.pathname.endsWith('.html')) {
+      // 单文件应用 / 指南页 / 管理后台：每次都拿最新版（用户刷新即可看到更新）
       headers.set('cache-control', 'no-cache');
+    }
+    if (url.pathname === '/admin' || url.pathname === '/admin/' || url.pathname === '/admin.html') {
+      // 管理后台不进搜索引擎索引
+      headers.set('x-robots-tag', 'noindex, nofollow');
     } else if (url.pathname.endsWith('.hap')) {
       // 投屏组件：下载用，字节固定可短缓存
       headers.set('content-type', 'application/octet-stream');

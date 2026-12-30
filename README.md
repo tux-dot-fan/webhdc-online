@@ -112,6 +112,19 @@ npm run cf:deploy        # 部署（改完 docs/ 后重新跑一遍即可更新�
 
 详细步骤、功能说明与 10 条常见问题见 **https://webhdc.com/guide**（应用侧栏底部「使用指南」也有入口）；隐私政策见 **https://webhdc.com/privacy**（网站与「WebHDC 投屏」应用共用）。
 
+## 登录 / 积分 / 支付（Worker API）
+
+参照 WebADB.online 的《登录与支付接入手册》（`docs/auth-and-payments.md`）在同一个 Worker 里实现了：
+
+- **认证**：邮箱 6 位验证码注册（PBKDF2 密码哈希，10 分钟验证码 + 60s 冷却 + 5 次错误上限）、邮箱密码登录、Google Identity Services 登录（后端用 `oauth2.googleapis.com/tokeninfo` 校验 `id_token` 的 aud/email_verified，不需要 Client Secret）、`webhdc_session` Cookie（30 天，HttpOnly/Secure/SameSite=Lax）
+- **管理后台**：`/admin`（独立 `admin.html`，`X-Robots-Tag: noindex` + robots 屏蔽）；首次访问设置管理密码，之后分区保存：模型服务（upstreamUrl/upstreamApiKey/model）、Google 登录（googleClientId）、积分规则（freeCredits/creditsPerPurchase）、支付（Stripe secret/price/webhook secret/外部链接兜底）、用户统计、手动充值
+- **积分与云端模型**：`/api/agent`（OpenAI 兼容代理，`X-Agent-Client-Id` header，按次扣 1 积分，一次提问的工具后续轮 `charge:false` 不重复扣；新 clientId 首次送 `freeCredits` 积分）、`/api/agent/credits`、`/api/agent/checkout`（Stripe Checkout + Adaptive Pricing + locale 映射 + 不可用时回退）、`/api/agent/webhook`（校验 `stripe-signature`，300s 容差，按 `event.id` 去重后按 `metadata.clientId` 入账）
+- **前端**：顶栏「登录」按钮 → 账户弹窗（登录/注册 tab、发送验证码倒计时、两次密码一致校验、Google 按钮）；AI 助手设置新增「WebHDC 云端（积分）」预设（默认）、额度显示 +「购买积分」按钮（Stripe 返回 `/?agentCredits=success` 时自动刷新并提示）
+- **发信**：走共享邮件网关 `https://mail.webadb.online/v1/send`（`Authorization: Bearer <MAIL_GATEWAY_KEY>`，`siteName: WebHDC`，按 locale 用网关的腾讯云 SES 模板）；网关里已为 `webhdc.com` 创建独立站点 Key（本地备份 `~/.config/webhdc/mail-gateway-key`，**不入库**）
+- **存储**：`AGENT_KV`（namespace `webhdc-agent-kv`，id `9fd28d57fa0146e3b6ce0a806f30925d`），key 结构与手册一致（`user:*` / `auth:code:*` / `auth:session:*` / `credits:*` / `admin:config` / `admin:tokenHash` / `stripe:event:*`）
+- **部署注意**：KV 绑定在 `wrangler.jsonc`；secret `MAIL_GATEWAY_KEY` 用 `wrangler secret put` 设置（已设）；改完重新 `npm run cf:deploy`。可选 env 默认值：`AGENT_UPSTREAM_URL/AGENT_UPSTREAM_API_KEY/AGENT_MODEL/AGENT_FREE_CREDITS/AGENT_CREDITS_PER_PURCHASE/STRIPE_SECRET_KEY/STRIPE_PRICE_ID/STRIPE_WEBHOOK_SECRET/GOOGLE_CLIENT_ID`（也可全部在 /admin 里配置）
+- **上线后待配置**（在 `/admin` 里填）：① 管理密码（首次访问 `/admin` 设置）；② 模型服务：OpenAI 兼容的完整 chat/completions URL + Key + 模型名；③ Google OAuth Client ID（Authorized JavaScript origins 加 `https://webhdc.com`、`https://webhdc.dean-sinaean.workers.dev`、本地）; ④ Stripe：Secret Key、Price ID、Webhook Signing Secret（Webhook URL `https://webhdc.com/api/agent/webhook`，事件 `checkout.session.completed`）
+
 ## SEO
 
 针对开发者搜索「鸿蒙调试工具 / hdc 网页版 / WebUSB 鸿蒙 / 免装 DevEco 安装 HAP / 鸿蒙投屏」等意图做的静态 SEO：
@@ -165,6 +178,7 @@ src/devtools/                  WebView 调试协议层（从上游 demo 移植�
 devtools-frame.html            iframe 桥接页模板（dev 直接加载；构建时把 frame.ts 内联进去）
 scripts/inline.mjs             把 vite 产物内联成单文件 HTML 并同步 docs/
 scripts/build-frame.mjs        用 esbuild 打包 frame.ts → dist/docs devtools-frame.html
+scripts/build-admin.mjs        用 esbuild 打包 admin.ts → dist/docs admin.html
 scripts/patch-webhdc-core.mjs  给 @webhdc/core 打补丁（postinstall）
 docs/index.html, docs/devtools-frame.html   GitHub Pages 托管产物（也是 Cloudflare Worker 的静态资源）
 public/guide.html, privacy.html, robots.txt, sitemap.xml, og.png   SEO/隐私静态资源（构建时同步到 docs/）
@@ -173,7 +187,11 @@ cast-app/STORE.md              上架华为应用市场材料（AGC 文案/隐�
 cast-app/scripts/sign-material.mjs, inject-signing.mjs   hvigor CLI 加密签名材料生成/注入（./build.sh release）
 cast-app/store/icon-512.png, icon-216.png   商店用高清图标
 wrangler.jsonc                 Cloudflare Worker 配置（name=webhdc, assets=./docs）
-worker/index.ts                Worker 入口（ASSETS 绑定转发 + 安全头/缓存/__health）
+worker/index.ts                Worker 入口（/api/* 路由 + /admin + ASSETS 绑定转发 + 安全头/缓存/__health）
+worker/api.ts                  /api/auth/* /api/admin/* /api/agent* 路由与处理
+worker/lib/auth.ts, config.ts, mail.ts   认证与 KV 存储、管理配置读写、共享邮件网关发信
+src/account.ts, credits.ts     顶栏账户菜单/登录弹窗与 Google GIS、积分 clientId 与购买
+src/admin.ts + admin.html      /admin 管理后台（scripts/build-admin.mjs 内联构建到 dist/docs/admin.html）
 worker/worker-configuration.d.ts  wrangler types 生成的 Env 声明
 ```
 
