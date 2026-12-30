@@ -196,7 +196,7 @@ html[data-theme="light"] #btnTheme .ico-sun { display: none; }
 html[data-theme="light"] #btnTheme .ico-moon { display: block; }
 
 /* ---------------- controls ---------------- */
-button, select, .upload {
+button, select, .upload, .mr-dl {
   height: 32px;
   display: inline-flex;
   align-items: center;
@@ -212,8 +212,11 @@ button, select, .upload {
   white-space: nowrap;
   transition: background .15s, border-color .15s, color .15s, box-shadow .15s, transform .05s;
 }
-button:hover:not(:disabled), select:hover, .upload:hover { border-color: var(--accent-line); background: var(--surface-4); }
-button:active:not(:disabled), .upload:active { transform: translateY(1px); }
+button:hover:not(:disabled), select:hover, .upload:hover, .mr-dl:hover { border-color: var(--accent-line); background: var(--surface-4); }
+button:active:not(:disabled), .upload:active, .mr-dl:active { transform: translateY(1px); }
+a.mr-dl { text-decoration: none; }
+.mr-bar .mr-dl { margin-left: 6px; }
+.mr-bar .mr-dl svg { width: 13px; height: 13px; flex: none; }
 button:disabled { opacity: .38; cursor: not-allowed; }
 button svg { width: 14px; height: 14px; flex: none; }
 select { padding-right: 26px; appearance: none; -webkit-appearance: none;
@@ -938,7 +941,7 @@ body.resizing-row { cursor: row-resize; user-select: none; }
 .mr-status.off .mr-dot { box-shadow: none; opacity: .6; }
 .mr-stats { margin-left: auto; font-family: var(--mono); font-size: 11.5px; color: var(--fg-faint); font-variant-numeric: tabular-nums; }
 .mr-bar .tools { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-.mr-bar button { height: 30px; font-size: 12px; padding: 0 10px; }
+.mr-bar button, .mr-bar .mr-dl { height: 30px; font-size: 12px; padding: 0 10px; }
 .mr-stage {
   position: relative;
   flex: 1;

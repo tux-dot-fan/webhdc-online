@@ -524,7 +524,13 @@ export function initMirror(): void {
   homeBtn.type = 'button';
   homeBtn.id = 'mrHome';
   homeBtn.title = '发送 Home 键';
-  tools.append(startBtn, stopBtn, backBtn, homeBtn);
+  const dlLink = h('a', 'mr-dl');
+  dlLink.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M4 20h16"/></svg>下载 APP';
+  dlLink.href = './webhdc-cast.hap';
+  dlLink.download = 'webhdc-cast.hap';
+  dlLink.id = 'mrDownload';
+  dlLink.title = '下载投屏组件 webhdc-cast.hap（com.webhdc.cast）；点「开始投屏」时若未安装会自动推送到手机安装';
+  tools.append(startBtn, stopBtn, backBtn, homeBtn, dlLink);
   bar.append(statusWrap, stats, tools);
 
   const stage = h('div', 'mr-stage');
@@ -536,8 +542,9 @@ export function initMirror(): void {
 
   const hint = h(
     'p', 'mr-hint',
-    '原理：设备端 HAP（com.webhdc.cast）用 AVScreenCapture + H.264 编码，经 HDC 通道推流，浏览器用 WebCodecs 解码；'
-    + '点击 / 拖动画面通过 uitest 注入。视频流为 30fps / 8Mbps，分辨率取设备短边 720（保持纵横比）。',
+    '原理：设备端 HAP（com.webhdc.cast）用 AVScreenCapture + H.264 编码（30fps / 6Mbps），经 HDC 通道推流，浏览器用 WebCodecs 解码；'
+    + '点击 / 拖动画面通过 uitest 注入。分辨率取设备短边 720（保持纵横比）。'
+    + '点「开始投屏」时若手机未安装会自动下载并安装该 HAP，也可用「下载 APP」手动安装。',
   );
 
   root.append(bar, stage, hint);
